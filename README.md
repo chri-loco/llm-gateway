@@ -63,7 +63,10 @@ model, call the provider with retry, fallback and circuit breaker, then record u
 
 ## Features
 
-- **OpenAI-compatible API**: `POST /v1/chat/completions` (streaming included), `GET /v1/models`.
+- **OpenAI-compatible API**: `POST /v1/chat/completions` (works with the official OpenAI SDKs;
+  streaming and `GET /v1/models` planned).
+- **Usage ledger and cost attribution**: one Postgres row per request with tokens, list-price cost,
+  latency, tenant and feature (from `X-LLMGW-*` headers).
 - **Exact + semantic cache** on Redis Stack. The key includes model, temperature, tools, prompt version
   and tenant, so one team is never served another team's answer.
 - **Resilience**: retries only on retryable errors (429, 5xx, timeouts) with exponential backoff and jitter;
@@ -80,24 +83,34 @@ model, call the provider with retry, fallback and circuit breaker, then record u
 Requirements: Docker, [uv](https://docs.astral.sh/uv/), `make` (optional; on Windows `winget install ezwinports.make`).
 
 ```bash
-make dev                    # .env with random local secrets + infra up (healthy) + gateway on :8000
+# 1. Create a free Groq API key (console.groq.com/keys) and copy it to the clipboard
+make key                    # stores it in .env from the clipboard; the value is never printed
+make dev                    # .env + infra (healthy) + migrations + gateway on :8000
 ```
 
-Without `make`: `uv run python scripts/init_env.py && docker compose up -d --wait && uv run dev`.
-The `.env` is generated once from `.env.example` and never overwritten.
+Without `make`: `uv run python scripts/init_env.py && docker compose up -d --wait && uv run alembic upgrade head && uv run dev`.
+`make env` creates `.env` once and later only appends new variables; existing values are never changed.
 
 Use it from any OpenAI client:
 
 ```python
 from openai import OpenAI
 
-client = OpenAI(base_url="http://localhost:8000/v1", api_key="<gateway virtual key>")
-client.chat.completions.create(
-    model="gpt-4o-mini",
+# No gateway auth yet (M4): any api_key string works; the provider key stays in the gateway.
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="unused")
+reply = client.chat.completions.create(
+    model="openai/gpt-oss-120b",
     messages=[{"role": "user", "content": "Hello"}],
-    extra_headers={"X-LLMGW-Feature": "onboarding-chat", "X-LLMGW-Prompt-Version": "v3"},
+    extra_headers={
+        "X-LLMGW-Tenant": "team-search",
+        "X-LLMGW-Feature": "onboarding-chat",
+        "X-LLMGW-Prompt-Version": "v3",
+    },
 )
 ```
+
+Every call adds a row to the Postgres usage ledger (tokens, cost, latency, tenant, feature) and a
+trace in Grafana. See [docs/features/](docs/README.md#features).
 
 ### Local services
 
@@ -165,12 +178,12 @@ _To be filled in as experiments are discarded: what was tried, the number that r
 ## Roadmap
 
 - [x] M0: Scaffolding: uv project, layered layout, lint/types/tests, compose infra, CI
-- [ ] M1: `/v1/chat/completions` pass-through to one provider, usage ledger, OTel
+- [x] M1: `/v1/chat/completions` pass-through to one provider, usage ledger, OTel
 - [ ] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
 - [ ] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
 - [ ] M4: Virtual keys, rate limit, budgets, PII masking
 - [ ] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
-  The small tier is any OpenAI-compatible endpoint: tiny Ollama model on CPU for local dev,
-  hosted small model or rented GPU for the measured numbers
+  The small tier is any OpenAI-compatible endpoint: e.g. Groq `gpt-oss-20b` → `gpt-oss-120b`
+  (separate free quotas), or a tiny Ollama model on CPU for offline dev
 - [ ] M6: Locust benchmarks, demo video
 - [ ] Extra: Rust hot path with performance comparison

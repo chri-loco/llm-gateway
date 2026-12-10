@@ -22,9 +22,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   after its definition, and every module is referenced in `docs/`.
 - Ruff `DOC` rules (preview, enabled explicitly): `Returns`/`Raises`/`Yields` sections must match the code.
 - README badges (CI, Python, uv, ruff).
+- M1 `POST /v1/chat/completions`: OpenAI-compatible pass-through to one provider (default Groq free
+  tier, recommended `openai/gpt-oss-120b`); unknown OpenAI fields forwarded; provider errors passed
+  through; timeout → 504, unreachable → 502, invalid body → OpenAI-style 400; `stream=true` → 400.
+- M1 attribution headers `X-LLMGW-Tenant`, `X-LLMGW-Feature`, `X-LLMGW-Prompt-Version`; `X-Request-ID`
+  on every response.
+- M1 usage ledger: one `usage_records` row per request in Postgres (tokens, list-price cost, latency,
+  status, tenant, feature), written after the response; Alembic migrations (`make migrate`).
+- M1 OpenTelemetry: server and provider-call spans with `llmgw.*` attributes, business metrics
+  (`llmgw_requests_total`, `llmgw_tokens_total`, `llmgw_cost_USD_total`, provider latency histogram).
+- `make key` (`scripts/set_secret.py`): stores the provider key from the clipboard, checks the `gsk_`
+  prefix, never prints it.
+- `make test-integration`: tests against the real Postgres.
 
 ### Changed
 
+- `make env` now also appends variables added to `.env.example` to an existing `.env`.
+- Uvicorn starts the `app.main:create_app` factory: importing `app.main` has no side effects.
+- `make test` runs unit tests only (`-m "not integration"`).
 - Compose images pinned to exact versions: `redis/redis-stack:7.4.0-v8`, `postgres:17.12-alpine`,
   `grafana/otel-lgtm:0.42.0`, `ollama/ollama:0.40.21`.
 - Observability healthcheck: `start_period` 240 s, since the first boot downloads Grafana plugins (~3-4 min).

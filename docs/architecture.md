@@ -30,13 +30,22 @@ touches `infra/` plus the wiring.
 
 | Module | Logic |
 |---|---|
-| `app/main.py` | `create_app()` builds the FastAPI app and registers routes. Exposes `GET /health`, which returns `{"status": "ok", "version": <package version>}` without touching any dependency (liveness, not readiness). The module-level `app` is what the server imports. |
-| `app/config.py` | `Settings` (pydantic-settings) reads `LLMGW_*` env vars and the local `.env`. `get_settings()` builds it once and caches it (`lru_cache`), so config is read once per process. See [configuration.md](configuration.md). |
-| `app/dev.py` | `main()` is the `uv run dev` entry point (`[project.scripts]`). It reads `Settings` and starts uvicorn on `app.main:app` with host, port and reload from config. Uvicorn is never launched by hand. |
+| `app/main.py` | `create_app(settings)` is the only place that knows concrete classes. At creation: telemetry (if enabled), error handlers, routes, `GET /health` (liveness: `{"status": "ok", "version": ...}`, touches no dependency). In the lifespan: one shared `httpx.AsyncClient` (provider timeout), the provider, `ChatService` with a UTC clock, and the usage sinks (Postgres ledger and/or OTel metrics, each optional); on shutdown it disposes the engine and flushes telemetry. There is no module-level `app`: uvicorn calls the factory, so importing the module has no side effects (tests never pick up the developer's `.env`). |
+| `app/config.py` | `Settings` (pydantic-settings) reads `LLMGW_*` env vars and the local `.env`; Postgres credentials reuse the compose `POSTGRES_*` variables and build `database_url` (URL-encoded). The API key is a `SecretStr`, never shown in `repr` or logs. `get_settings()` caches it, so config is read once per process. See [configuration.md](configuration.md). |
+| `app/dev.py` | `main()` is the `uv run dev` entry point (`[project.scripts]`). It reads `Settings` and starts uvicorn on the factory `app.main:create_app` (`factory=True`) with host, port and reload from config. Uvicorn is never launched by hand. |
+
+## Module map by feature
+
+| Feature | Modules | Page |
+|---|---|---|
+| Chat completions | `app/api/chat.py`, `app/api/errors.py`, `app/api/deps.py`, `app/domain/chat.py`, `app/domain/ports.py`, `app/services/chat.py`, `app/infra/providers/openai_compatible.py` | [features/chat-completions.md](features/chat-completions.md) |
+| Usage ledger and cost | `app/domain/pricing.py`, `app/domain/usage.py`, `app/services/usage.py`, `app/infra/db.py`, `app/infra/usage_repository.py` | [features/usage-ledger.md](features/usage-ledger.md) |
+| Observability | `app/infra/telemetry.py` | [features/observability.md](features/observability.md) |
 
 ## Request flow (target design)
 
-Built milestone by milestone; today only `GET /health` exists.
+Built milestone by milestone; M1 implements validation, the provider call and usage recording.
+Rate limits, cache and resilience come next.
 
 ```mermaid
 sequenceDiagram
@@ -47,8 +56,8 @@ sequenceDiagram
     participant P as Provider
     C->>A: POST /v1/chat/completions
     A->>S: authenticated request + tenant
-    S->>R: rate limit / budget check
-    S->>R: exact cache, then semantic cache
+    S->>R: rate limit / budget check (M4)
+    S->>R: exact cache, then semantic cache (M2)
     alt cache hit
         R-->>S: cached response
     else miss
@@ -64,7 +73,8 @@ sequenceDiagram
 
 | Module | Logic |
 |---|---|
-| `scripts/init_env.py` | Creates `.env` from `.env.example` (`make env`). `render_env()` copies every line and fills only the **empty** required secrets (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`) with `secrets.token_urlsafe(24)`. `init_env()` never overwrites an existing `.env`; `main()` prints whether it created the file and never prints secret values. |
+| `scripts/init_env.py` | `make env`. Creates `.env` from `.env.example`: `render_env()` copies every line and fills only the **empty** required secrets (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`) with `secrets.token_urlsafe(24)`. On an existing `.env`, `init_env()` appends only the variables added to `.env.example` since (`missing_lines()`), never changing existing values, so new milestones propagate their settings. `main()` reports created / added N / untouched and never prints values. |
+| `scripts/set_secret.py` | `make key`. Reads a secret from the clipboard (or `--stdin`) and upserts `KEY=value` into `.env` (`upsert_env_line()`: replaces an existing assignment or appends one; rejects invalid names and empty or multi-line values). With `--expect-prefix` (`make key` uses `gsk_`, overridable with `KEY_PREFIX=...`) it refuses anything else on the clipboard and writes nothing. Prints only the value's length, so the key never appears in the terminal, shell history or an assistant chat. |
 
 ## Local infrastructure
 

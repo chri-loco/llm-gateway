@@ -1,0 +1,112 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import httpx
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from app.domain.usage import UsageRecord
+from app.infra.telemetry import OtelUsageMetrics, create_telemetry
+
+
+def _telemetry():
+    spans, reader = InMemorySpanExporter(), InMemoryMetricReader()
+    telemetry = create_telemetry("test-svc", "http://collector:4318/", spans, reader)
+    return telemetry, spans, reader
+
+
+def _metrics(reader):
+    data = reader.get_metrics_data()
+    points = {}
+    for rm in data.resource_metrics:
+        for sm in rm.scope_metrics:
+            for metric in sm.metrics:
+                points[metric.name] = list(metric.data.data_points)
+    return points
+
+
+def _record(cost):
+    return UsageRecord(
+        request_id="r1",
+        created_at=datetime(2026, 12, 10, tzinfo=UTC),
+        tenant="team-a",
+        feature="search",
+        prompt_version=None,
+        provider="groq",
+        model="m",
+        status_code=200,
+        prompt_tokens=10,
+        completion_tokens=4,
+        cost_usd=cost,
+        latency_ms=42.0,
+    )
+
+
+def test_resource_carries_service_name_and_version():
+    telemetry, _, _ = _telemetry()
+
+    attrs = telemetry.tracer_provider.resource.attributes
+    assert attrs["service.name"] == "test-svc"
+    assert attrs["service.version"]
+    telemetry.shutdown()
+
+
+async def test_usage_metrics_counts_tokens_cost_and_latency():
+    telemetry, _, reader = _telemetry()
+    sink = OtelUsageMetrics(telemetry.meter())
+
+    await sink.record(_record(Decimal("0.5")))
+    await sink.record(_record(None))  # unknown price: no cost point added
+
+    points = _metrics(reader)
+    assert sum(p.value for p in points["llmgw.requests"]) == 2
+    by_type = {p.attributes["type"]: p.value for p in points["llmgw.tokens"]}
+    assert by_type == {"prompt": 20, "completion": 8}
+    assert sum(p.value for p in points["llmgw.cost"]) == 0.5
+    assert points["llmgw.provider.latency"][0].count == 2
+    attrs = points["llmgw.requests"][0].attributes
+    assert attrs["tenant"] == "team-a"
+    assert attrs["cache_status"] == "bypass"
+    telemetry.shutdown()
+
+
+def test_instrumented_app_and_client_produce_spans():
+    telemetry, spans, _ = _telemetry()
+    app = FastAPI()
+
+    @app.get("/ping")
+    async def ping():
+        return {"ok": True}
+
+    @app.get("/health")
+    async def health():
+        return {"ok": True}
+
+    telemetry.instrument_app(app)
+    with TestClient(app) as client:
+        client.get("/ping")
+        client.get("/health")
+    telemetry.tracer_provider.force_flush()
+
+    names = [s.name for s in spans.get_finished_spans()]
+    assert any("/ping" in n for n in names)
+    assert not any("/health" in n for n in names)  # health checks are excluded
+    telemetry.shutdown()
+
+
+async def test_instrumented_client_produces_client_span():
+    telemetry, spans, _ = _telemetry()
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+    telemetry.instrument_client(client)
+
+    await client.get("https://provider.example/v1/models")
+    await client.aclose()
+    telemetry.tracer_provider.force_flush()
+
+    assert any(
+        s.attributes.get("http.request.method") == "GET" or "GET" in s.name
+        for s in spans.get_finished_spans()
+    )
+    telemetry.shutdown()

@@ -1,0 +1,39 @@
+# Usage ledger and cost attribution
+
+Every request that reaches the provider produces one `UsageRecord`: who (tenant, feature, prompt
+version), what (provider, model, status), how much (tokens, cost at list price) and how long
+(provider latency). Records go to every configured sink after the response is sent.
+
+## Cost
+
+| Module | Logic |
+|---|---|
+| `app/domain/pricing.py` | `cost_usd = (prompt_tokens × input_price + completion_tokens × output_price) / 1M`, in `Decimal` (no float rounding). Prices are **list prices** even on free tiers, so the ledger shows what the traffic would cost in production and later milestones can measure savings (cache, cascade). A model without a known price gets `cost_usd = None`, never 0, so unknown costs are visible. Default table: Groq `openai/gpt-oss-20b` $0.17 / $0.36 and `openai/gpt-oss-120b` $0.33 / $0.71 per 1M tokens (checked 2026-12-10 on console.groq.com/docs/models). |
+| `app/domain/usage.py` | `RequestContext` (request id + attribution, validated lengths) and `UsageRecord` (frozen; non-negative tokens and latency; `cache_status` is `bypass` until the cache exists in M2). |
+
+## Sinks
+
+| Module | Logic |
+|---|---|
+| `app/services/usage.py` | `record_usage` sends the record to each sink in turn. A failing sink is logged (`WARNING`, with traceback) and skipped; the others still run. It runs as a FastAPI background task, so a database or collector outage loses data but never fails or slows a request. |
+| `app/infra/usage_repository.py` | `SqlUsageRepository` inserts one row per record in its own transaction. `request_id` is unique, so a duplicate insert is rejected instead of double-counting. |
+| `app/infra/db.py` | SQLAlchemy Core table `usage_records` (indexes on `tenant` and `created_at` for per-tenant and per-period cost queries; `cost_usd` `NUMERIC(18,10)`) and `create_engine` (async, lazy, `pool_pre_ping`). |
+| `app/infra/telemetry.py` | `OtelUsageMetrics` exports the same record as metrics; see [observability.md](observability.md). |
+
+## Schema migrations
+
+Alembic, in `migrations/` (`alembic.ini` at the root). `migrations/env.py` reads the database URL
+from `Settings` (`.env`), never from `alembic.ini`. `make migrate` applies them; `make dev` runs it
+automatically. New migrations: `uv run alembic revision --autogenerate -m "..."` (ruff fixes and
+formats the generated file). `uv run alembic check` fails if the code schema and the database differ.
+
+## Querying
+
+```sql
+-- cost and tokens per tenant and feature, last 24 h
+SELECT tenant, feature, count(*) AS requests,
+       sum(prompt_tokens + completion_tokens) AS tokens, sum(cost_usd) AS cost_usd
+FROM usage_records
+WHERE created_at > now() - interval '24 hours'
+GROUP BY tenant, feature ORDER BY cost_usd DESC NULLS LAST;
+```

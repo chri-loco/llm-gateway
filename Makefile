@@ -1,22 +1,32 @@
-.PHONY: help env infra dev stop test lint format cascade
+.PHONY: help env key infra migrate dev stop test test-integration lint format cascade
 
 help:  ## List targets
-	@echo "env      create .env from .env.example with random secrets (never overwrites)"
-	@echo "infra    start local infra and wait until healthy"
-	@echo "dev      infra + gateway on http://localhost:8000"
-	@echo "stop     stop local infra"
-	@echo "test     compose config + lint + types + tests"
-	@echo "lint     ruff check + format check + mypy"
-	@echo "format   auto-format with ruff"
-	@echo "cascade  also start Ollama (M5)"
+	@echo "env               create .env from .env.example with random secrets (never overwrites)"
+	@echo "key               store the provider API key from the clipboard into .env (never printed)"
+	@echo "infra             start local infra and wait until healthy"
+	@echo "migrate           apply database migrations (usage ledger)"
+	@echo "dev               infra + migrations + gateway on http://localhost:8000"
+	@echo "stop              stop local infra"
+	@echo "test              compose config + lint + types + unit tests (what CI runs)"
+	@echo "test-integration  tests against real Postgres (starts infra)"
+	@echo "lint              ruff check + format check + mypy"
+	@echo "format            auto-format with ruff"
+	@echo "cascade           also start Ollama (M5)"
 
 env:
 	uv run python scripts/init_env.py
 
+KEY_PREFIX ?= gsk_
+key:
+	uv run python scripts/set_secret.py LLMGW_PROVIDER_API_KEY --expect-prefix "$(KEY_PREFIX)"
+
 infra: env
 	docker compose up -d --wait
 
-dev: infra
+migrate: infra
+	uv run alembic upgrade head
+
+dev: migrate
 	uv run dev
 
 stop:
@@ -33,7 +43,10 @@ format:
 
 test: lint env
 	docker compose config -q
-	uv run pytest --cov
+	uv run pytest --cov -m "not integration"
+
+test-integration: migrate
+	uv run pytest -m integration
 
 cascade: env
 	docker compose --profile cascade up -d --wait
