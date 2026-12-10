@@ -1,6 +1,9 @@
 """Usage ledger in SQL: one row per gateway request."""
 
-from sqlalchemy import insert
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.domain.usage import UsageRecord
@@ -26,3 +29,28 @@ class SqlUsageRepository:
         """
         async with self._engine.begin() as conn:
             await conn.execute(insert(usage_records).values(**record.model_dump()))
+
+    async def tenant_spend(self, tenant: str, start: datetime, end: datetime) -> Decimal:
+        """Total list-price spend of a tenant in ``[start, end)``: answers plus verifier calls.
+
+        This is the source of truth the budget counter is rebuilt from.
+
+        Args:
+            tenant: Tenant name.
+            start: Inclusive start.
+            end: Exclusive end.
+
+        Returns:
+            The sum; zero when there is no row.
+        """
+        cost = func.coalesce(usage_records.c.cost_usd, 0) + func.coalesce(
+            usage_records.c.verifier_cost_usd, 0
+        )
+        query = select(func.coalesce(func.sum(cost), 0)).where(
+            usage_records.c.tenant == tenant,
+            usage_records.c.created_at >= start,
+            usage_records.c.created_at < end,
+        )
+        async with self._engine.connect() as conn:
+            total = (await conn.execute(query)).scalar_one()
+        return Decimal(str(total))

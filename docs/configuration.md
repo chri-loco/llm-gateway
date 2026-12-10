@@ -44,6 +44,12 @@ Precedence: real environment variable > `.env` > default.
 | `LLMGW_BREAKER_COOLDOWN_S` | `30` | Seconds open before half-open probing |
 | `LLMGW_BREAKER_PROBES` | `2` | Concurrent trial requests while half-open |
 | `LLMGW_ADMIN_TOKEN` | empty (`make env` generates one) | Secret for `/admin` (`X-LLMGW-Admin-Token`); empty → admin API answers 404 |
+| `LLMGW_AUTH_ENABLED` | `true` | Require a virtual key (`Authorization: Bearer llmgw_...`) on `/v1`; the tenant comes from the key. See [features/governance.md](features/governance.md) |
+| `LLMGW_KEY_CACHE_TTL_S` | `30` | Seconds a key lookup is cached in process (also how long other instances take to see a revocation) |
+| `LLMGW_RATE_LIMIT_ENABLED` | `true` | Per-key token-bucket rate limit in Redis (needs auth) |
+| `LLMGW_DEFAULT_RPM_LIMIT` | `60` | Requests per minute of keys created without their own limit (≥ 1) |
+| `LLMGW_BUDGET_ENABLED` | `true` | Refuse requests of tenants over their monthly budget (needs auth; counters in Redis, rebuilt from the ledger) |
+| `LLMGW_PII_MASKING_ENABLED` | `false` (`.env.example`: `true`) | Mask emails, IBANs, cards, phones and IPv4 addresses before the cache and the provider see the request |
 | `LLMGW_CHAOS_ENABLED` | `false` (`.env.example`: `true`) | Wrap providers with the chaos injector; never in production |
 | `LLMGW_OTEL_ENABLED` | `false` (`.env.example`: `true`) | Export traces and metrics over OTLP/HTTP |
 | `LLMGW_OTEL_ENDPOINT` | `http://127.0.0.1:4318` | OTLP/HTTP collector root |
@@ -52,6 +58,10 @@ Precedence: real environment variable > `.env` > default.
 The Redis password is not duplicated either: the gateway reads the compose variable
 `REDIS_PASSWORD`. Changing `LLMGW_EMBEDDING_MODEL` or `LLMGW_EMBEDDING_DIMENSIONS` needs a fresh
 index: `FT.DROPINDEX llmgw-semantic DD` in Redis, then restart the gateway.
+
+Postgres is used when the ledger or auth is on (`Settings.needs_database`); one Redis client is
+shared by the cache, the rate limiter and the spend counters when any of them is on
+(`Settings.needs_redis`).
 
 The ledger user, password and database are **not** duplicated: the gateway reads the compose
 variables `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and URL-encodes them into

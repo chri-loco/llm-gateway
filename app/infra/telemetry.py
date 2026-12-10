@@ -111,7 +111,8 @@ class OtelUsageMetrics:
     ``llmgw_tokens_total`` (``type`` = prompt/completion), ``llmgw_cost_usd_total``,
     ``llmgw_provider_latency_milliseconds`` (histogram; on cache hits, the lookup time),
     ``llmgw_cache_tokens_saved_total`` and ``llmgw_cache_cost_saved_USD_total`` (cache hits),
-    ``llmgw_cache_verifier_cost_USD_total`` (semantic-candidate checks).
+    ``llmgw_cache_verifier_cost_USD_total`` (semantic-candidate checks),
+    ``llmgw_pii_entities_total`` (values masked before the provider call).
     Attributes never include prompts or keys.
     """
 
@@ -142,6 +143,9 @@ class OtelUsageMetrics:
         self._latency = meter.create_histogram(
             "llmgw.provider.latency", unit="ms", description="Time waiting for the provider"
         )
+        self._pii = meter.create_counter(
+            "llmgw.pii.entities", unit="{entity}", description="PII values masked in requests"
+        )
 
     async def record(self, record: UsageRecord) -> None:
         """Add one request to the counters, the latency histogram and the cache savings.
@@ -171,6 +175,35 @@ class OtelUsageMetrics:
             self._cost_saved.add(float(record.cost_saved_usd), attrs)
         if record.verifier_cost_usd is not None:
             self._verifier_cost.add(float(record.verifier_cost_usd), attrs)
+        if record.pii_entities:
+            self._pii.add(record.pii_entities, {"tenant": record.tenant, "feature": record.feature})
+
+
+class OtelAccessMetrics:
+    """``AccessEvents`` sink: ``llmgw_access_denied_total`` by ``code`` and ``tenant``.
+
+    Refused requests never reach a provider and are not in the usage ledger (an attacker spraying
+    bad keys must not be able to fill the database), so this counter is where they show up.
+    """
+
+    def __init__(self, meter: Meter) -> None:
+        """Create the counter.
+
+        Args:
+            meter: Meter from ``Telemetry.meter()``.
+        """
+        self._denied = meter.create_counter(
+            "llmgw.access.denied", unit="{request}", description="Requests refused by governance"
+        )
+
+    def denied(self, code: str, tenant: str | None) -> None:
+        """Count one refusal.
+
+        Args:
+            code: OpenAI error code.
+            tenant: Tenant, or None for an unrecognised key (reported as ``unknown``).
+        """
+        self._denied.add(1, {"code": code, "tenant": tenant or "unknown"})
 
 
 BREAKER_LEVEL = {BreakerState.CLOSED: 0, BreakerState.HALF_OPEN: 1, BreakerState.OPEN: 2}

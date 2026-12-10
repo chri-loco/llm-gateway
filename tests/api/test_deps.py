@@ -42,3 +42,18 @@ def test_require_admin():
             require_admin(enabled, sent)
         assert denied.value.status_code == 401
     assert require_admin(enabled, "s3cret") is None
+
+
+async def test_authorize_dependency():
+    from app.api.deps import authorize, get_access_service
+
+    assert get_access_service(_request(access_service=None)) is None
+    assert await authorize(_request(access_service=None), "Bearer x") is None
+
+    class Service:
+        async def authorize(self, raw_key):
+            return ("grant", raw_key)
+
+    request = _request(access_service=Service())
+    assert await authorize(request, "Bearer llmgw_abc") == ("grant", "llmgw_abc")
+    assert await authorize(request, None) == ("grant", None)

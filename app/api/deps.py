@@ -7,8 +7,10 @@ from typing import Annotated
 from fastapi import Header, HTTPException, Request
 from pydantic import SecretStr
 
+from app.domain.access import bearer_token
 from app.domain.chaos import ChaosControl
 from app.domain.ports import UsageSink
+from app.services.access import AccessGrant, AccessService
 from app.services.chat import ChatService
 from app.services.router import ProviderRouter
 
@@ -86,3 +88,37 @@ def require_admin(
     sent = x_llmgw_admin_token or ""
     if not hmac.compare_digest(sent.encode(), secret.encode()):
         raise HTTPException(status_code=401, detail="invalid admin token")
+
+
+def get_access_service(request: Request) -> AccessService | None:
+    """Return the governance service, if authentication is enabled.
+
+    Args:
+        request: Current request.
+
+    Returns:
+        The shared ``AccessService``, or None when ``LLMGW_AUTH_ENABLED`` is false.
+    """
+    service: AccessService | None = request.app.state.access_service
+    return service
+
+
+async def authorize(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> AccessGrant | None:
+    """Authenticate the caller's virtual key and apply its rate limit and budget.
+
+    Refusals raise ``AccessDenied``, turned into an OpenAI error by ``app/api/errors.py``.
+
+    Args:
+        request: Current request.
+        authorization: ``Bearer llmgw_...`` header.
+
+    Returns:
+        The grant, or None when authentication is disabled.
+    """
+    service = get_access_service(request)
+    if service is None:
+        return None
+    return await service.authorize(bearer_token(authorization))

@@ -1,10 +1,11 @@
-"""Turn FastAPI validation errors into OpenAI-format 400 responses on ``/v1`` routes."""
+"""OpenAI-format errors: validation failures (400) on ``/v1`` and governance refusals."""
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
+from app.domain.access import AccessDenied
 from app.domain.chat import openai_error
 
 
@@ -44,6 +45,24 @@ async def openai_validation_handler(request: Request, exc: Exception) -> Respons
     return await request_validation_exception_handler(request, exc)
 
 
+async def access_denied_handler(request: Request, exc: Exception) -> Response:
+    """Answer a governance refusal (401, 429, 503) like OpenAI does, with its headers.
+
+    Any other exception type is re-raised unchanged.
+
+    Args:
+        request: The refused request.
+        exc: The ``AccessDenied``.
+
+    Returns:
+        The OpenAI error body with ``Retry-After`` and rate-limit headers when relevant.
+    """
+    if not isinstance(exc, AccessDenied):
+        raise exc
+    body = openai_error(exc.message, exc.error_type, exc.code)
+    return JSONResponse(body, status_code=exc.status_code, headers=exc.headers)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Install the gateway's exception handlers.
 
@@ -51,3 +70,4 @@ def register_error_handlers(app: FastAPI) -> None:
         app: The FastAPI application.
     """
     app.add_exception_handler(RequestValidationError, openai_validation_handler)
+    app.add_exception_handler(AccessDenied, access_denied_handler)

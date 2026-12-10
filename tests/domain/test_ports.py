@@ -57,3 +57,26 @@ def test_objects_missing_methods_do_not_satisfy_the_ports():
     assert not isinstance(object(), Embedder)
     assert not isinstance(object(), ResponseCache)
     assert not isinstance(object(), HitVerifier)
+
+
+def test_governance_implementations_satisfy_the_ports():
+    from app.domain.ports import AccessEvents, KeyStore, RateLimiter, SpendStore
+    from app.infra.key_repository import SqlKeyStore
+    from app.infra.redis_ratelimit import RedisRateLimiter
+    from app.infra.spend import RedisSpendStore
+    from app.infra.telemetry import OtelAccessMetrics
+
+    class Redis:
+        def register_script(self, source):
+            return None
+
+    assert isinstance(SqlKeyStore(engine=None), KeyStore)
+    assert isinstance(RedisRateLimiter(Redis()), RateLimiter)
+    spend = RedisSpendStore(Redis())
+    assert isinstance(spend, SpendStore) and isinstance(spend, UsageSink)
+
+    class Meter:
+        def create_counter(self, *args, **kwargs):
+            return None
+
+    assert isinstance(OtelAccessMetrics(Meter()), AccessEvents)

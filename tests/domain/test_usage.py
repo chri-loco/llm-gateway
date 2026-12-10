@@ -63,3 +63,15 @@ def test_context_limits_and_required_fields():
         RequestContext(request_id="r", tenant="", feature="f")
     with pytest.raises(ValidationError):
         RequestContext(request_id="r", tenant="t" * 129, feature="f")
+
+
+def test_governance_fields_default_and_validate():
+    r = _record()
+    assert (r.key_id, r.pii_entities) == (None, 0)
+    assert _record(key_id=7, pii_entities=2).pii_entities == 2
+    with pytest.raises(ValidationError):
+        _record(pii_entities=-1)
+
+    ctx = RequestContext(request_id="r", tenant="t", feature="f")
+    assert ctx.key_id is None
+    assert RequestContext(request_id="r", tenant="t", feature="f", key_id=3).key_id == 3

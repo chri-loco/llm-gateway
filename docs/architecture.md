@@ -30,7 +30,7 @@ touches `infra/` plus the wiring.
 
 | Module | Logic |
 |---|---|
-| `app/main.py` | `create_app(settings)` is the only place that knows concrete classes. At creation: telemetry (if enabled), error handlers, routes, `GET /health` (liveness: `{"status": "ok", "version": ...}`, touches no dependency). In the lifespan: one shared `httpx.AsyncClient` (provider timeout), the provider, the cache (`_create_cache`: Redis client, vector index, embedding model warm-up, LLM verifier on the same provider; a failure there is logged and leaves the gateway running with the exact cache or none), the providers (primary and optional secondary, each wrapped by the chaos injector when `LLMGW_CHAOS_ENABLED`), the `ProviderRouter` (retries, breakers, fallbacks; resilience metrics when telemetry is on), `ChatService` with a UTC clock on top of the router, and the usage sinks (Postgres ledger and/or OTel metrics, each optional); on shutdown it closes Redis, disposes the engine and flushes telemetry. There is no module-level `app`: uvicorn calls the factory, so importing the module has no side effects (tests never pick up the developer's `.env`). |
+| `app/main.py` | `create_app(settings)` is the only place that knows concrete classes. At creation: telemetry (if enabled), error handlers, routes, `GET /health` (liveness: `{"status": "ok", "version": ...}`, touches no dependency). In the lifespan: the database engine when the ledger or auth needs it, one shared Redis client when the cache, rate limits or budgets need it (`_create_redis`), one shared `httpx.AsyncClient` (provider timeout), the governance service (`_create_access`: key store, Redis rate limiter, spend counters rebuilt from the ledger, refusal metrics; only with auth on), the cache (`_create_cache`: vector index, embedding model warm-up, LLM verifier on the same provider; a failure there is logged and leaves the gateway running with the exact cache or none), the providers (primary and optional secondary, each wrapped by the chaos injector when `LLMGW_CHAOS_ENABLED`), the `ProviderRouter` (retries, breakers, fallbacks; resilience metrics when telemetry is on), `ChatService` with a UTC clock on top of the router, and the usage sinks in a fixed order: Postgres ledger, then spend counters (so a counter rebuilt from the ledger is complete), then OTel metrics, each optional. `ChatService` gets PII masking when enabled; on shutdown it closes Redis, disposes the engine and flushes telemetry. There is no module-level `app`: uvicorn calls the factory, so importing the module has no side effects (tests never pick up the developer's `.env`). |
 | `app/config.py` | `Settings` (pydantic-settings) reads `LLMGW_*` env vars and the local `.env`; Postgres credentials reuse the compose `POSTGRES_*` variables and build `database_url` (URL-encoded). The API key is a `SecretStr`, never shown in `repr` or logs. `get_settings()` caches it, so config is read once per process. See [configuration.md](configuration.md). |
 | `app/dev.py` | `main()` is the `uv run dev` entry point (`[project.scripts]`). It reads `Settings` and starts uvicorn on the factory `app.main:create_app` (`factory=True`) with host, port and reload from config. Uvicorn is never launched by hand. |
 
@@ -41,13 +41,14 @@ touches `infra/` plus the wiring.
 | Chat completions | `app/api/chat.py`, `app/api/errors.py`, `app/api/deps.py`, `app/domain/chat.py`, `app/domain/ports.py`, `app/services/chat.py`, `app/infra/providers/openai_compatible.py` | [features/chat-completions.md](features/chat-completions.md) |
 | Usage ledger and cost | `app/domain/pricing.py`, `app/domain/usage.py`, `app/services/usage.py`, `app/infra/db.py`, `app/infra/usage_repository.py` | [features/usage-ledger.md](features/usage-ledger.md) |
 | Observability | `app/infra/telemetry.py` | [features/observability.md](features/observability.md) |
+| Governance | `app/domain/access.py`, `app/domain/ratelimit.py`, `app/domain/pii.py`, `app/services/access.py`, `app/infra/key_repository.py`, `app/infra/redis_ratelimit.py`, `app/infra/spend.py`, `app/api/admin.py`, `app/api/deps.py` | [features/governance.md](features/governance.md) |
 | Resilience | `app/domain/resilience.py`, `app/domain/chaos.py`, `app/services/router.py`, `app/infra/chaos.py`, `app/api/admin.py` | [features/resilience.md](features/resilience.md) |
 | Response cache | `app/domain/cache.py`, `app/infra/redis_cache.py`, `app/infra/embeddings.py`, `app/infra/llm_verifier.py`, `scripts/eval_semantic_cache.py` | [features/cache.md](features/cache.md) |
 
 ## Request flow (target design)
 
-Built milestone by milestone; M1 implements validation, the provider call and usage recording.
-Rate limits, budgets and resilience come next.
+Built milestone by milestone: M1 validation, provider call and usage; M2 cache; M3 resilience;
+M4 keys, rate limits, budgets and PII masking. The cascade (M5) comes next.
 
 ```mermaid
 sequenceDiagram
@@ -57,8 +58,10 @@ sequenceDiagram
     participant R as Redis
     participant P as Provider
     C->>A: POST /v1/chat/completions
-    A->>S: authenticated request + tenant
-    S->>R: rate limit / budget check (M4)
+    A->>S: virtual key
+    S->>R: rate limit (token bucket) + tenant spend vs budget
+    S-->>A: tenant, or 401 / 429
+    A->>S: request + tenant (PII masked when enabled)
     S->>R: exact cache, then semantic candidate + LLM verification
     alt cache hit
         R-->>S: cached response

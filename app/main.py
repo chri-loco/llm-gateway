@@ -9,26 +9,39 @@ from importlib.metadata import version
 import httpx
 from fastapi import FastAPI
 from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api import admin, chat
 from app.api.errors import register_error_handlers
 from app.config import Settings, get_settings
 from app.domain.chaos import ChaosControl
-from app.domain.ports import ChatProvider, ResilienceEvents, ResponseCache, UsageSink
+from app.domain.ports import (
+    AccessEvents,
+    ChatProvider,
+    RateLimiter,
+    ResilienceEvents,
+    ResponseCache,
+    UsageSink,
+)
 from app.domain.resilience import CircuitBreaker
 from app.infra.chaos import ChaosProvider
 from app.infra.db import create_engine
 from app.infra.embeddings import FastEmbedEmbedder
+from app.infra.key_repository import SqlKeyStore
 from app.infra.llm_verifier import LlmHitVerifier
 from app.infra.providers.openai_compatible import OpenAICompatibleProvider
 from app.infra.redis_cache import RedisResponseCache
+from app.infra.redis_ratelimit import RedisRateLimiter
+from app.infra.spend import RedisSpendStore
 from app.infra.telemetry import (
+    OtelAccessMetrics,
     OtelResilienceMetrics,
     OtelUsageMetrics,
     Telemetry,
     create_telemetry,
 )
 from app.infra.usage_repository import SqlUsageRepository
+from app.services.access import AccessService
 from app.services.chat import ChatService, SemanticCacheConfig
 from app.services.router import ProviderRouter
 
@@ -46,8 +59,69 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _create_redis(cfg: Settings, stack: AsyncExitStack) -> Redis | None:
+    """Create the Redis client shared by the cache, the rate limiter and the spend counters.
+
+    Args:
+        cfg: Application settings.
+        stack: Exit stack that closes the client on shutdown.
+
+    Returns:
+        The client (connections open lazily), or None when no feature needs Redis.
+    """
+    if not cfg.needs_redis:
+        return None
+    redis = Redis(
+        host=cfg.redis_host,
+        port=cfg.redis_port,
+        password=cfg.redis_password.get_secret_value() or None,
+    )
+    stack.push_async_callback(redis.aclose)
+    return redis
+
+
+def _create_access(
+    cfg: Settings,
+    engine: AsyncEngine | None,
+    redis: Redis | None,
+    ledger: SqlUsageRepository | None,
+    events: AccessEvents | None,
+) -> tuple[AccessService | None, RedisSpendStore | None]:
+    """Build the governance service when authentication is enabled.
+
+    Args:
+        cfg: Application settings.
+        engine: Database engine (present whenever auth is enabled).
+        redis: Shared Redis client.
+        ledger: Usage ledger, to rebuild spend counters; None starts them at zero.
+        events: Receives refusals, for metrics.
+
+    Returns:
+        The access service (None when auth is off) and the spend store, which must also receive
+        usage records (None when budgets are off).
+    """
+    if not cfg.auth_enabled or engine is None:
+        return None, None
+    limiter: RateLimiter | None = None
+    spend: RedisSpendStore | None = None
+    if redis is not None and cfg.rate_limit_enabled:
+        limiter = RedisRateLimiter(redis)
+    if redis is not None and cfg.budget_enabled:
+        spend = RedisSpendStore(redis, ledger.tenant_spend if ledger is not None else None)
+    service = AccessService(
+        SqlKeyStore(engine),
+        clock=_utc_now,
+        limiter=limiter,
+        spend=spend,
+        default_rpm=cfg.default_rpm_limit,
+        cache_ttl_s=cfg.key_cache_ttl_s,
+        events=events,
+    )
+    return service, spend
+
+
 async def _create_cache(
-    cfg: Settings, stack: AsyncExitStack, provider: ChatProvider
+    cfg: Settings, redis: Redis | None, provider: ChatProvider
 ) -> tuple[ResponseCache | None, SemanticCacheConfig | None]:
     """Build the response cache and the semantic lookup settings from the configuration.
 
@@ -57,21 +131,15 @@ async def _create_cache(
 
     Args:
         cfg: Application settings.
-        stack: Exit stack that closes the Redis client on shutdown.
+        redis: Shared Redis client.
         provider: Provider that runs the semantic-hit verifier.
 
     Returns:
         The cache (None when disabled) and the semantic settings (None when disabled or the
         index or model could not be prepared).
     """
-    if not cfg.cache_enabled:
+    if not cfg.cache_enabled or redis is None:
         return None, None
-    redis = Redis(
-        host=cfg.redis_host,
-        port=cfg.redis_port,
-        password=cfg.redis_password.get_secret_value() or None,
-    )
-    stack.push_async_callback(redis.aclose)
     cache = RedisResponseCache(redis, cfg.embedding_dimensions, cfg.cache_ttl_s)
     if not cfg.semantic_cache_enabled:
         return cache, None
@@ -149,19 +217,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Yields:
             Control to the server while the app is running.
         """
-        engine = create_engine(cfg.database_url) if cfg.usage_ledger_enabled else None
+        engine = create_engine(cfg.database_url) if cfg.needs_database else None
         async with (
             AsyncExitStack() as stack,
             httpx.AsyncClient(timeout=cfg.provider_timeout_s) as client,
         ):
-            sinks: list[UsageSink] = []
-            if engine is not None:
-                sinks.append(SqlUsageRepository(engine))
-            events: ResilienceEvents | None = None
+            redis = _create_redis(cfg, stack)
+            ledger = SqlUsageRepository(engine) if engine and cfg.usage_ledger_enabled else None
+            resilience_events: ResilienceEvents | None = None
+            access_events: AccessEvents | None = None
             if telemetry is not None:
                 telemetry.instrument_client(client)
+                resilience_events = OtelResilienceMetrics(
+                    telemetry.meter(), lambda: router.breaker_states()
+                )
+                access_events = OtelAccessMetrics(telemetry.meter())
+            access, spend = _create_access(cfg, engine, redis, ledger, access_events)
+            # Order matters: the ledger first, so a spend counter rebuilt from it is complete.
+            sinks: list[UsageSink] = [s for s in (ledger, spend) if s is not None]
+            if telemetry is not None:
                 sinks.append(OtelUsageMetrics(telemetry.meter()))
-                events = OtelResilienceMetrics(telemetry.meter(), lambda: router.breaker_states())
             chaos = ChaosControl(cfg.provider_names) if cfg.chaos_enabled else None
             providers = _create_providers(cfg, client, chaos)
             router = ProviderRouter(
@@ -172,13 +247,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 breaker_factory=lambda: CircuitBreaker(
                     cfg.breaker_failure_threshold, cfg.breaker_cooldown_s, cfg.breaker_probes
                 ),
-                events=events,
+                events=resilience_events,
             )
             # The verifier calls the primary provider directly: it must fail fast, not retry.
-            cache, semantic = await _create_cache(cfg, stack, providers[cfg.provider_name])
+            cache, semantic = await _create_cache(cfg, redis, providers[cfg.provider_name])
             application.state.chat_service = ChatService(
-                router, clock=_utc_now, cache=cache, semantic=semantic
+                router,
+                clock=_utc_now,
+                cache=cache,
+                semantic=semantic,
+                pii_masking=cfg.pii_masking_enabled,
             )
+            application.state.access_service = access
             application.state.router = router
             application.state.chaos = chaos
             application.state.admin_token = cfg.admin_token

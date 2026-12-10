@@ -1,4 +1,4 @@
-"""Database schema (SQLAlchemy Core) and engine factory for the usage ledger."""
+"""Database schema (SQLAlchemy Core) and engine factory: usage ledger, tenants, virtual keys."""
 
 from sqlalchemy import (
     BigInteger,
@@ -6,6 +6,8 @@ from sqlalchemy import (
     Column,
     DateTime,
     Float,
+    ForeignKey,
+    Index,
     Integer,
     MetaData,
     Numeric,
@@ -13,6 +15,7 @@ from sqlalchemy import (
     String,
     Table,
     false,
+    func,
 )
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -45,6 +48,32 @@ usage_records = Table(
     Column("served_model", String(128)),
     Column("attempts", SmallInteger, nullable=False, server_default="0"),
     Column("fallback", Boolean, nullable=False, server_default=false()),
+    Column("key_id", BigInteger().with_variant(Integer, "sqlite")),
+    Column("pii_entities", SmallInteger, nullable=False, server_default="0"),
+    # Budget reloads sum one tenant's month: (tenant, created_at) serves that range scan.
+    Index("ix_usage_records_tenant_created_at", "tenant", "created_at"),
+)
+
+tenants = Table(
+    "tenants",
+    metadata,
+    Column("name", String(128), primary_key=True),
+    Column("monthly_budget_usd", Numeric(18, 6)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+api_keys = Table(
+    "api_keys",
+    metadata,
+    Column("id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True),
+    Column("tenant", String(128), ForeignKey("tenants.name"), nullable=False, index=True),
+    Column("name", String(128), nullable=False),
+    Column("prefix", String(16), nullable=False),
+    # SHA-256 hex of the key: the plaintext is never stored.
+    Column("key_hash", String(64), nullable=False, unique=True),
+    Column("rpm_limit", Integer),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("revoked_at", DateTime(timezone=True)),
 )
 
 

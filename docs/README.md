@@ -19,8 +19,9 @@ these pages explain the logic.
 | [features/observability.md](features/observability.md) | M1: OpenTelemetry traces and metrics |
 | [features/cache.md](features/cache.md) | M2: exact + verified semantic cache, threshold evaluation |
 | [features/resilience.md](features/resilience.md) | M3: retry with backoff + jitter, circuit breaker, fallback, chaos, admin API, dashboard |
+| [features/governance.md](features/governance.md) | M4: virtual keys, per-key rate limits, tenant budgets, PII masking |
 
-Budgets and routing pages are added with the milestone that builds each feature.
+Cascade routing and benchmark pages are added with the milestone that builds each feature.
 
 ## Rule
 

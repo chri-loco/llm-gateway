@@ -77,13 +77,18 @@ model, call the provider with retry, fallback and circuit breaker, then record u
   `gpt-oss-120b` → `gpt-oss-20b`; any OpenAI-compatible provider can be added as secondary).
   `X-LLMGW-Served-By`, `X-LLMGW-Attempts` and `X-LLMGW-Fallback` tell the client what happened.
 - **Circuit breaker** per provider and model (closed → open → half-open), probing with a few test requests.
-- **Rate limit and budget** per virtual key / tenant; cost attributed per tenant and feature via request metadata.
+- **Virtual keys, rate limits, budgets**: clients get `llmgw_...` keys (stored hashed, revocable) tied
+  to a tenant; the tenant comes from the key, never from a header. Per-key token-bucket rate limit in
+  Redis (atomic Lua, shared across instances) with OpenAI-style `429` + `Retry-After`; monthly budget
+  per tenant (`429 insufficient_quota`), with counters rebuilt from the Postgres ledger.
+- **PII masking**: emails, IBANs (mod-97), cards (Luhn), phone numbers and IPs are replaced by
+  placeholders before the cache and the provider see the request, and restored in the answer.
 - **Model cascade**: rules and a small model (Ollama) handle simple requests; the large model only sees ambiguous ones.
 - **Chaos endpoint** (`/admin/chaos`, token-protected) to take a provider or model down, rate-limit it,
   slow it or make it flaky, live during demos.
 - **Observability**: OpenTelemetry traces and metrics; a provisioned Grafana dashboard for traffic, p95
   latency, cache hit rate and savings, cost per tenant, retries, fallbacks and breaker states.
-- **Centralised provider keys**, optional PII masking.
+- **Centralised provider keys**: apps never hold a provider key.
 
 ## Quickstart
 
@@ -93,6 +98,9 @@ Requirements: Docker, [uv](https://docs.astral.sh/uv/), `make` (optional; on Win
 # 1. Create a free Groq API key (console.groq.com/keys) and copy it to the clipboard
 make key                    # stores it in .env from the clipboard; the value is never printed
 make dev                    # .env + infra (healthy) + migrations + gateway on :8000
+# 2. Create a virtual key for your app (LLMGW_ADMIN_TOKEN is in .env); the response shows it once
+curl -s -X POST localhost:8000/admin/keys -H "X-LLMGW-Admin-Token: $LLMGW_ADMIN_TOKEN" \
+     -H "Content-Type: application/json" -d '{"tenant": "team-search", "name": "backend"}'
 ```
 
 Without `make`: `uv run python scripts/init_env.py && docker compose up -d --wait && uv run alembic upgrade head && uv run dev`.
@@ -103,13 +111,12 @@ Use it from any OpenAI client:
 ```python
 from openai import OpenAI
 
-# No gateway auth yet (M4): any api_key string works; the provider key stays in the gateway.
-client = OpenAI(base_url="http://localhost:8000/v1", api_key="unused")
+# The virtual key decides the tenant; the provider key stays in the gateway.
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="llmgw_...")
 reply = client.chat.completions.create(
     model="openai/gpt-oss-120b",
     messages=[{"role": "user", "content": "Hello"}],
     extra_headers={
-        "X-LLMGW-Tenant": "team-search",
         "X-LLMGW-Feature": "onboarding-chat",
         "X-LLMGW-Prompt-Version": "v3",
     },
@@ -185,6 +192,14 @@ tests/           # 1:1 mirror of app/
 | Circuit breaker per `provider:model`, in memory | Quotas and outages are often per model (Groq free tier); no shared state to operate | Each gateway instance learns about an outage on its own |
 | Default fallback on the same provider (`gpt-oss-120b` → `gpt-oss-20b`) | Works with one free account; a second provider is one config block away | Does not survive a whole-provider outage until a secondary provider is configured |
 | Fallback answers are never cached | They come from a weaker model; caching would serve them for the whole TTL after recovery | Repeated requests during an outage keep paying for the fallback |
+| Virtual keys hashed with plain SHA-256 | Keys carry 256 random bits, so brute force is impossible; lookup stays one index hit | A key-derivation function would only matter for low-entropy secrets |
+| Tenant taken from the key, header ignored when auth is on | A client cannot bill, or read the cache of, another tenant | Multi-tenant apps need one key per tenant |
+| Key lookups cached in process for 30 s; stale entries served if Postgres is down | No DB round-trip per request; known clients survive a short DB outage | A revocation reaches other instances only after the TTL |
+| Token bucket in Redis via Lua, server clock | Atomic across instances, no clock skew, no double burst at window edges | One Redis round-trip per request |
+| Rate limiter and budget store fail open | A Redis hiccup must not refuse every client | Limits are not enforced while Redis is down |
+| Budget checked before the request, counter in Redis rebuilt from the ledger | One `GET` per request; the ledger stays the source of truth | The request that crosses the budget is served (overshoot ≤ one request per concurrent caller) |
+| Refused requests counted in metrics, not in the ledger | Bad-key floods cannot fill the database | Refusals are aggregated, not auditable per request |
+| Regex + checksum PII detectors, masking before the cache | High precision, no model to run; masked requests share cache entries safely | Names and addresses (need NER) are not masked |
 | Chaos injected inside the gateway, behind an admin token | Failures look exactly like real ones to retries, breakers, metrics and ledger | Simulates provider behaviour, not network partitions |
 | `grafana/otel-lgtm` all-in-one container for local observability | One service instead of four (collector, Prometheus, Tempo, Grafana), pre-wired | Dev only: production would run the components separately |
 | Python first, Rust hot path only if profiling demands it | Ship fast, optimise what is measured | Python overhead must be measured against the < 10 ms target |
@@ -202,7 +217,7 @@ tests/           # 1:1 mirror of app/
 - [x] M1: `/v1/chat/completions` pass-through to one provider, usage ledger, OTel
 - [x] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
 - [x] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
-- [ ] M4: Virtual keys, rate limit, budgets, PII masking
+- [x] M4: Virtual keys, rate limit, budgets, PII masking
 - [ ] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
   The small tier is any OpenAI-compatible endpoint: e.g. Groq `gpt-oss-20b` → `gpt-oss-120b`
   (separate free quotas), or a tiny Ollama model on CPU for offline dev

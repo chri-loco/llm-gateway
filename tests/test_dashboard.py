@@ -22,6 +22,8 @@ EXPORTED = {
     "llmgw_provider_attempts_total",
     "llmgw_fallbacks_total",
     "llmgw_breaker_state",
+    "llmgw_access_denied_total",
+    "llmgw_pii_entities_total",
 }
 
 

@@ -411,3 +411,84 @@ async def test_cache_hit_records_no_attempt():
     outcome = await _service(_ok_provider(), cache).complete(_request(), CTX)
 
     assert (outcome.record.attempts, outcome.record.served_model) == (0, None)
+
+
+# --- PII masking and key attribution ------------------------------------------------------
+
+
+def _pii_request(email="mario@example.com"):
+    return ChatCompletionRequest(
+        model="m",
+        temperature=0,
+        messages=[{"role": "user", "content": f"Write to {email} from 10.0.0.1"}],
+    )
+
+
+def _echo_provider():
+    body = {
+        "choices": [{"message": {"role": "assistant", "content": "Dear [EMAIL_1], ok"}}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+    }
+    return FakeProvider(
+        ProviderReply(
+            provider="groq", status_code=200, body=body, usage=TokenUsage.from_response(body)
+        )
+    )
+
+
+async def test_pii_is_masked_for_cache_and_provider_and_unmasked_for_client():
+    provider, cache = _echo_provider(), FakeCache()
+    service = ChatService(provider, clock=lambda: NOW, prices=PRICES, cache=cache, pii_masking=True)
+
+    outcome = await service.complete(_pii_request(), CTX)
+
+    sent = provider.requests[0].messages[0].content
+    assert sent == "Write to [EMAIL_1] from [IP_1]"
+    assert "mario" not in str(cache.stored)
+    assert outcome.body["choices"][0]["message"]["content"] == "Dear mario@example.com, ok"
+    assert outcome.record.pii_entities == 2
+
+
+async def test_cached_masked_answer_is_unmasked_with_each_callers_values():
+    provider = _echo_provider()
+    cache = FakeCache()
+    service = ChatService(provider, clock=lambda: NOW, prices=PRICES, cache=cache, pii_masking=True)
+    await service.complete(_pii_request("a@x.io"), CTX)
+    stored_key = cache.stored[0][0]
+
+    cache.exact = CacheHit(kind="exact", body=cache.stored[0][3], similarity=1.0)
+    other = await service.complete(_pii_request("b@y.io"), CTX)
+
+    assert other.record.cache_status == "hit"
+    assert other.body["choices"][0]["message"]["content"] == "Dear b@y.io, ok"
+    assert len(provider.requests) == 1
+    assert stored_key  # same masked request → same key
+
+
+async def test_no_pii_leaves_body_and_record_untouched():
+    provider = _echo_provider()
+    service = ChatService(provider, clock=lambda: NOW, prices=PRICES, pii_masking=True)
+
+    outcome = await service.complete(_request(), CTX)
+
+    assert outcome.record.pii_entities == 0
+    assert outcome.body == provider.reply.body
+
+
+async def test_masking_off_sends_values_as_is():
+    provider = _echo_provider()
+    service = ChatService(provider, clock=lambda: NOW, prices=PRICES)
+
+    await service.complete(_pii_request(), CTX)
+
+    assert "mario@example.com" in provider.requests[0].messages[0].content
+
+
+async def test_key_id_is_recorded_on_miss_and_hit():
+    ctx = CTX.model_copy(update={"key_id": 42})
+    miss = await _service(_ok_provider(), FakeCache()).complete(_request(), ctx)
+    hit = await _service(
+        _ok_provider(), FakeCache(exact=CacheHit(kind="exact", body=ANSWER, similarity=1.0))
+    ).complete(_request(), ctx)
+
+    assert miss.record.key_id == hit.record.key_id == 42
