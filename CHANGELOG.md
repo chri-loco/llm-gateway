@@ -17,3 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   overwrites it; `make infra`, `make dev`, `make test` depend on it.
 - `CLAUDE.md` Autonomy rule: Claude performs every setup and verification step itself.
 - Workflow: after every merge, `main` is pushed to GitHub and CI is checked (`/finish`, `CLAUDE.md`).
+- `docs/`: architecture, configuration and development pages describing every module's logic.
+- `tests/test_conventions.py`: every function/class (private and nested too) has a docstring right
+  after its definition, and every module is referenced in `docs/`.
+- Ruff `DOC` rules (preview, enabled explicitly): `Returns`/`Raises`/`Yields` sections must match the code.

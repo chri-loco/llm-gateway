@@ -125,6 +125,8 @@ uv run pytest --cov      # tests + coverage
 make test                # all of the above + compose validation (same as CI)
 ```
 
+How each part works is documented in [docs/](docs/README.md).
+
 Project layout:
 
 ```

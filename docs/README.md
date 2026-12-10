@@ -1,0 +1,20 @@
+# llm-gateway documentation
+
+How the gateway works, part by part. The root [README](../README.md) is the project pitch and quickstart;
+these pages explain the logic.
+
+| Page | What it covers |
+|---|---|
+| [architecture.md](architecture.md) | Layers, dependency rules, request flow, module map |
+| [configuration.md](configuration.md) | Every environment variable and where it is read |
+| [development.md](development.md) | Workflow, tooling, quality gates, Claude Code hooks and skills |
+| [uat/](uat/) | Manual acceptance checklists, one per milestone or change |
+
+Feature pages (`features/<name>.md`: cache, resilience, routing, budgets, observability) are added
+with the milestone that builds each feature.
+
+## Rule
+
+Every module in `app/` and `scripts/` is described in at least one page here, by its path
+(e.g. `app/main.py`). `tests/test_conventions.py` fails if a module is missing.
+When code changes behaviour, the page describing it changes in the same commit.

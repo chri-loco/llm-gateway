@@ -52,8 +52,19 @@ This is a Windows machine: prefer commands that work in PowerShell and Git Bash.
 - Python only via `uv` (`pyproject.toml` + `uv.lock`). **Never** `pip install`, never `requirements.txt`.
 - Run the app with `uv run dev`. **Never** invoke `uvicorn` by hand.
 - No secrets in the repo: config via env vars, documented in `.env.example`. Compose uses `${VAR:?msg}` for secrets.
-- Google-style docstrings on all code in `app/` (enforced by ruff `D` rules).
+- Google-style docstring on **every** function, method and class in `app/` and `scripts/`, private and
+  nested ones included, as the first statement right after `def`/`class` (never `#` comments above it).
+  `Args:`/`Returns:`/`Raises:` must match the code. Enforced by ruff `D` + `DOC` and `tests/test_conventions.py`.
 - Type hints on every public function. Prefer `async` for anything doing I/O.
+
+## Documentation (`docs/`)
+
+- Every part of the app is documented: each module in `app/` and `scripts/` is described, by its path,
+  in a page under `docs/` (`architecture.md`, `configuration.md`, `development.md`, `features/<name>.md`).
+  `tests/test_conventions.py` fails on an undocumented module.
+- Document the **logic**: what it does, why, inputs/outputs, failure modes, config. Not a copy of the code.
+- Create the page when you create the module; update it in the same commit when behaviour changes.
+- New feature → new `docs/features/<name>.md`, linked from `docs/README.md`.
 
 ## Tests
 
@@ -97,6 +108,7 @@ git switch main  →  git switch -c feature/m<n>-<slug>
 A task is done only when:
 1. `uv run ruff check .`, `uv run mypy` and `uv run pytest` are green (`make test`).
 2. The test mirror is respected for every touched file in `app/`.
-3. `README.md` (behaviour, config, metrics) and `CHANGELOG.md` (`Unreleased`) are updated when relevant.
+3. `docs/` describes every new or changed module; `README.md` (behaviour, config, metrics) and
+   `CHANGELOG.md` (`Unreleased`) are updated when relevant.
 4. A UAT checklist is produced with the `/uat` skill. Use `/finish` to run the whole closing checklist.
 5. For a milestone: one commit on its `feature/` branch, merged `--no-ff` into `main` (see Workflow).
