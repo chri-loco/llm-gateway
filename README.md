@@ -1,5 +1,10 @@
 # llm-gateway
 
+[![tests](https://github.com/chri-loco/llm-gateway/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/chri-loco/llm-gateway/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+[![uv](https://img.shields.io/badge/deps-uv-6340ac)](https://docs.astral.sh/uv/)
+[![ruff](https://img.shields.io/badge/lint-ruff-d7ff64)](https://docs.astral.sh/ruff/)
+
 > **An OpenAI-compatible proxy that cuts LLM cost by _TBD_% and keeps serving through provider outages, with _TBD_ ms of added latency.**
 >
 > 🚧 Work in progress: numbers below are filled in from benchmarks as each milestone lands.
@@ -164,6 +169,8 @@ _To be filled in as experiments are discarded: what was tried, the number that r
 - [ ] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
 - [ ] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
 - [ ] M4: Virtual keys, rate limit, budgets, PII masking
-- [ ] M5: Model cascade with Ollama, cost-saving evaluation
+- [ ] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
+  The small tier is any OpenAI-compatible endpoint: tiny Ollama model on CPU for local dev,
+  hosted small model or rented GPU for the measured numbers
 - [ ] M6: Locust benchmarks, demo video
 - [ ] Extra: Rust hot path with performance comparison

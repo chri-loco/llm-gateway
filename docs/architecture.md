@@ -68,11 +68,15 @@ sequenceDiagram
 
 ## Local infrastructure
 
-Defined in `docker-compose.yml`; ports bound to `127.0.0.1`, data in named volumes.
+Defined in `docker-compose.yml`; ports bound to `127.0.0.1`, data in named volumes. Image tags are
+pinned to exact versions; bump them deliberately in their own commit.
 
-| Service | Role | Health check |
-|---|---|---|
-| `redis` (Redis Stack) | Exact + semantic cache, rate-limit and budget counters | `redis-cli ping` with password |
-| `postgres` | Usage ledger, virtual keys, tenants, budgets | `pg_isready` |
-| `observability` (Grafana OTel-LGTM) | OTel Collector, Prometheus, Tempo, Grafana in one container | Grafana `/api/health` + Prometheus `/-/ready` |
-| `ollama` (profile `cascade`) | Small local model, first cascade tier | `ollama list` |
+| Service | Image | Role | Health check |
+|---|---|---|---|
+| `redis` | `redis/redis-stack:7.4.0-v8` | Exact + semantic cache, rate-limit and budget counters | `redis-cli ping` with password |
+| `postgres` | `postgres:17.12-alpine` | Usage ledger, virtual keys, tenants, budgets | `pg_isready` |
+| `observability` | `grafana/otel-lgtm:0.42.0` | OTel Collector, Prometheus, Tempo, Grafana in one container | Grafana `/api/health` + Prometheus `/-/ready` |
+| `ollama` (profile `cascade`) | `ollama/ollama:0.40.21` | Small local model, first cascade tier | `ollama list` |
+
+Startup times measured on the dev machine: first boot ~3.5 min (Grafana downloads its plugins into
+the volume), later boots ~35 s.
