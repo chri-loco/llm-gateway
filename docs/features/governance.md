@@ -132,6 +132,11 @@ phone numbers need a recognisable layout. Dates, amounts, version strings and ba
 are left alone, because a false positive changes the meaning of the prompt. Names and postal
 addresses need entity recognition (NER) and are not detected.
 
+Detectors are `Detector` records (kind, regex, validator, plus `charset`/`min_len` hints used only
+by the native engine). `PiiVault` is the reference implementation of the `PiiMasker` port; with
+the optional `llmgw-native` package installed, the same detectors run in Rust, 17–21× faster with
+identical output ([native-pii.md](native-pii.md)).
+
 `PiiVault` holds the mapping for one request, in memory only. The same value always gets the same
 placeholder (`[EMAIL_1]` twice), so the model can still tell that two mentions are the same person.
 Masking covers string contents and `text` parts of every message; unmasking covers

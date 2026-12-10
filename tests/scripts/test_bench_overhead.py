@@ -111,7 +111,10 @@ def test_main_creates_and_revokes_the_key(monkeypatch, tmp_path):
     settings_cls = bench.Settings
     monkeypatch.setattr(bench, "Settings", lambda: settings_cls(_env_file=None, admin_token="adm"))
 
-    async def fake_run(client, gateway, mock, key, n, warmup):
+    seen = {}
+
+    async def fake_run(client, gateway, mock, key, n, warmup, padding):
+        seen["padding"] = padding
         assert (gateway, mock, key, n, warmup) == (
             "http://g",
             "http://127.0.0.1:9100",
@@ -127,4 +130,22 @@ def test_main_creates_and_revokes_the_key(monkeypatch, tmp_path):
     bench.main(["--gateway", "http://g", "--n", "2", "--warmup", "0", "--out", str(out)])
 
     assert requests == [("POST", "/admin/keys"), ("DELETE", "/admin/keys/5")]
-    assert json.loads(out.read_text(encoding="utf-8"))["n"] == 2
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert (report["n"], report["prompt_chars"], seen["padding"]) == (2, 0, "")
+
+    requests.clear()
+    bench.main(["--gateway", "http://g", "--n", "2", "--warmup", "0", "--out", str(out),
+                "--prompt-chars", "500"])  # fmt: skip
+
+    assert 500 <= len(seen["padding"]) < 600
+    assert json.loads(out.read_text(encoding="utf-8"))["prompt_chars"] == 500
+
+
+async def test_padding_is_appended_to_every_gateway_prompt():
+    calls = []
+    async with _client(calls) as client:
+        await bench.run(
+            client, "http://gw", "http://mock", "k", n=1, warmup=0, timer=_ticks(), padding="PAD"
+        )
+
+    assert len(calls) == 4 and all(b"PAD" in c[2] for c in calls)

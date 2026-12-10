@@ -21,6 +21,7 @@ No pull requests; feature branches stay local. The rules live in `CLAUDE.md`.
 | Tests | `uv run pytest --cov` | Unit tests, branch coverage on `app/` and `scripts/` |
 | Conventions | `tests/test_conventions.py` | Every function and class (private and nested too) has a docstring right after its definition; every module is referenced in `docs/` |
 | Compose | `docker compose config -q` | Compose file valid, required secrets present |
+| Rust (`native/`) | `cargo fmt --check`, `cargo clippy --release -- -D warnings` (`make native`) | Formatting and lints of the optional PII engine; its behaviour is tested from Python (parity with the reference engine) |
 
 `make test` runs all of them (unit tests only). `make test-integration` starts the infra, applies
 migrations and runs the tests marked `integration` against the real Redis Stack and Postgres (and
@@ -39,6 +40,7 @@ Stack and Postgres as service containers, after `alembic upgrade head` and `alem
 | `make test` / `make test-integration` | Quality gates + unit tests / tests against real infra |
 | `make lint` / `make format` | Check / fix lint and formatting |
 | `make mock` / `make bench` | Mock provider on :9100 / overhead + throughput benchmarks against a gateway pointed at it ([benchmarks.md](features/benchmarks.md)) |
+| `make native` / `make bench-pii` | Build the optional Rust PII engine (`uv sync --group native`, needs a Rust toolchain) / compare it with the Python engine ([native-pii.md](features/native-pii.md)) |
 | `make demo` | Record the Grafana demo video into `docs/media/` (Playwright headless Chromium; keep its browsers off C: with `PLAYWRIGHT_BROWSERS_PATH`, e.g. `D:\Cache\ms-playwright`) |
 
 ## Docstrings

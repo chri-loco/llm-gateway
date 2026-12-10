@@ -67,6 +67,7 @@ class Settings(BaseSettings):
         budget_enabled: Refuse requests of tenants over their monthly budget (needs auth and
             Redis; the ledger rebuilds the counters).
         pii_masking_enabled: Mask emails, IBANs, cards, phones and IPs before calling providers.
+        native_pii_enabled: Use the Rust PII engine when ``llmgw-native`` is installed.
         cascade_enabled: Serve the alias model through the model cascade.
         cascade_alias: Model name clients send to use the cascade.
         cascade_small_target: ``provider:model`` of the cheap tier.
@@ -143,6 +144,7 @@ class Settings(BaseSettings):
     default_rpm_limit: int = Field(default=60, ge=1)
     budget_enabled: bool = True
     pii_masking_enabled: bool = False
+    native_pii_enabled: bool = True
 
     cascade_enabled: bool = True
     cascade_alias: str = Field(default="auto", min_length=1)

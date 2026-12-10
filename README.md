@@ -22,6 +22,7 @@ Apps change only their `base_url`.
 | Requests resolved without the large model (cascade) | — | **80%** (48/60 mixed prompts); small answers judged as good as the large model's in 96% ([details](docs/features/cascade.md#measured-2026-12-10-groq-free-tier-gpt-oss-20b--gpt-oss-120b)) |
 | Cost saved vs. direct calls to the large model | — | **−18%** on the eval mix; **−54%** on the requests the small tier answered (cost is dominated by the hard prompts that stay on the large model) |
 | Proxy latency overhead (p50 / p95) | < 10 ms | **6.1 / 9.2 ms** on the full uncached path, every feature on (auth, rate limit, budget, PII, ledger, OTel); cache hit answered in 5.9 ms end to end ([details](docs/features/benchmarks.md#measured-2026-12-10)) |
+| Overhead with a 100 KB prompt (PII masking on) | < 10 ms | **8.4 ms** with the Rust PII engine vs 35.8 ms in pure Python; masking itself 17–21× faster, output byte-identical ([details](docs/features/native-pii.md)) |
 | Max throughput (req/s, Locust) | — | **224** cache hits, **145** full path, **53** semantic-cache misses: one process on a 2-core laptop, 0 errors ([details](docs/features/benchmarks.md#throughput-bench_throughputpy-30-s-per-run-0-failures-in-every-run)) |
 | Availability during simulated provider outage | > 99% | **100%** (30/30) with the primary model failing 50% of calls; p95 746 ms ([details](docs/features/resilience.md#measured-2026-12-10-groq-free-tier-chaos-on-gpt-oss-120b)) |
 
@@ -166,6 +167,7 @@ make test                # all of the above + compose validation (unit tests)
 make test-integration    # tests against real Redis Stack + Postgres (CI runs both)
 make mock / make bench   # mock provider / latency + throughput benchmarks (docs/features/benchmarks.md)
 make demo                # record the Grafana demo video (docs/media/)
+make native              # optional Rust PII engine (needs a Rust toolchain)
 ```
 
 How each part works is documented in [docs/](docs/README.md).
@@ -219,6 +221,7 @@ tests/           # 1:1 mirror of app/
 | Usage records queued and written in batches every 0.5 s | The per-request ledger insert and spend increment shared the event loop with the next requests (~3.4 ms each); now one multi-row `INSERT` per batch | A crash loses ≤ 0.5 s of records; budget counters lag by as much; a full queue (DB down) drops records and logs the count |
 | Benchmarks against a local mock provider | Measures the gateway, not Groq's latency or free-tier rate limits; deterministic (the mock's verifier always says no) | Real-provider latency is not in the numbers; load generator and gateway share the same 2 cores |
 | Python first, Rust hot path only if profiling demands it | Ship fast, optimise what is measured | Measured 6.1 ms p50 overhead in Python after profiling; what is left is framework and HTTP-client code |
+| Rust only for PII masking, as an optional extension with a Python reference | The only remaining cost that grows with the prompt (25 ms per 100 KB on the event loop); everything else is framework code or already C | Two engines to keep identical: patterns come from Python, CI builds the extension and checks byte-for-byte parity on generated text |
 
 ## What didn't work
 
@@ -227,6 +230,7 @@ tests/           # 1:1 mirror of app/
 | Semantic cache with a similarity threshold only (bge-small) | No threshold with zero false hits: 0.95 → 10% false hits at 42% hit rate; 0.99 → still 1 false hit, 3% hit rate | Similarity as candidate filter + LLM verifier: 0% false hits, 94% hit rate |
 | Small model self-escalation ("reply ESCALATE if not confident") | `gpt-oss-20b` escalated 0 of 48 times, including on the 2 answers it got wrong | Kept as a cheap safety net; quality comes from the routing rules and a capable small tier |
 | Assuming the overhead was in our code | py-spy under load: 56% of CPU in httpcore re-trying `import sniffio` (no longer pulled in by `anyio`; failed imports are not cached, so every call rescanned `sys.path` on disk) | `sniffio` as a direct dependency: overhead p50 10 → 6 ms, full-path throughput +70% |
+| Porting the PII regexes to Rust as they were (`fancy-regex`) | Email/IBAN 150×/13× faster, but the lookaround patterns (card, phone, IP) ran slower than Python's `re`: 29 vs 25 ms per 100 KB overall | Linear `regex` pre-scan for the runs a detector could match, backtracking only inside them: 21× faster, identical output |
 | Quora-duplicate cross-encoder as a local verifier | Paraphrases scored ≈ 0, "10 km → miles" vs "10 miles → km" scored 0.98 | `gpt-oss-20b` verifier |
 
 ## Roadmap
@@ -240,4 +244,4 @@ tests/           # 1:1 mirror of app/
   The small tier is any OpenAI-compatible endpoint: Groq `gpt-oss-20b` → `gpt-oss-120b`
   by default, or a tiny Ollama model on CPU for offline dev
 - [x] M6: Locust benchmarks, latency overhead under 10 ms, demo video
-- [ ] Extra: Rust hot path with performance comparison
+- [x] Extra: Rust hot path with performance comparison (native PII engine, optional)

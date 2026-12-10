@@ -27,3 +27,6 @@ Thumbs.db
 
 # Local model caches (on D:, never committed)
 .cache/
+
+# Rust build output
+native/target/

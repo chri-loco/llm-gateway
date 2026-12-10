@@ -150,6 +150,7 @@ def test_governance_defaults_and_derived_needs(clean_env):
 
     assert (s.auth_enabled, s.rate_limit_enabled, s.budget_enabled) == (True, True, True)
     assert (s.default_rpm_limit, s.key_cache_ttl_s, s.pii_masking_enabled) == (60, 30.0, False)
+    assert s.native_pii_enabled is True
     assert s.needs_database and s.needs_redis
 
     off = Settings(

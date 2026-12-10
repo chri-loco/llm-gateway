@@ -10,14 +10,21 @@ Detectors favour precision over recall: card numbers must pass the Luhn check, I
 check, and phone numbers must look like phone numbers (international ``+`` prefix or a common
 national layout), so dates, order ids and amounts are left alone. Names and postal addresses need
 entity recognition and are not detected.
+
+This module is the reference implementation. ``app/infra/native.py`` runs the same detectors in
+Rust (optional ``llmgw-native`` package); ``charset`` and ``min_len`` exist for that engine, which
+only scans the stretches of text a detector could match, and the test suite checks both engines
+produce identical output.
 """
 
 import re
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from app.domain.chat import ChatCompletionRequest
+from app.domain.ports import PiiMasker
 
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b")
@@ -69,7 +76,7 @@ def iban_valid(iban: str) -> bool:
     return int(numeric) % 97 == 1
 
 
-def _phone_digits_ok(value: str) -> bool:
+def phone_digits_ok(value: str) -> bool:
     """Phone numbers have 8 to 15 digits (E.164).
 
     Args:
@@ -81,14 +88,32 @@ def _phone_digits_ok(value: str) -> bool:
     return 8 <= sum(c.isdigit() for c in value) <= 15
 
 
-Detector = tuple[str, re.Pattern[str], Callable[[str], bool] | None]
+@dataclass(frozen=True)
+class Detector:
+    """One kind of PII: what to look for and how to confirm it.
+
+    Attributes:
+        kind: Placeholder prefix, e.g. ``EMAIL``.
+        pattern: Candidate matcher.
+        validate: Checksum or plausibility check a match must pass; None accepts every match.
+        charset: Regex character class containing every character a match can contain, or None.
+            Lets the native engine skip text that cannot match (patterns with lookarounds).
+        min_len: Fewest characters of a match that passes ``validate`` (with ``charset``).
+    """
+
+    kind: str
+    pattern: re.Pattern[str]
+    validate: Callable[[str], bool] | None = None
+    charset: str | None = None
+    min_len: int = 1
+
 
 DETECTORS: tuple[Detector, ...] = (
-    ("EMAIL", _EMAIL, None),
-    ("IBAN", _IBAN, iban_valid),
-    ("CARD", _CARD, luhn_valid),
-    ("PHONE", _PHONE, _phone_digits_ok),
-    ("IP", _IPV4, None),
+    Detector("EMAIL", _EMAIL),
+    Detector("IBAN", _IBAN, iban_valid),
+    Detector("CARD", _CARD, luhn_valid, charset=r"[\d -]", min_len=13),
+    Detector("PHONE", _PHONE, phone_digits_ok, charset=r"[\d +.()-]", min_len=9),
+    Detector("IP", _IPV4, None, charset=r"[\d.]", min_len=7),
 )
 
 
@@ -138,9 +163,11 @@ class PiiVault:
         Returns:
             The masked text.
         """
-        for kind, pattern, validate in DETECTORS:
+        for detector in DETECTORS:
 
-            def _replace(match: re.Match[str], kind: str = kind, validate: Any = validate) -> str:
+            def _replace(
+                match: re.Match[str], kind: str = detector.kind, validate: Any = detector.validate
+            ) -> str:
                 """Mask one match if it passes the detector's validation.
 
                 Args:
@@ -156,7 +183,7 @@ class PiiVault:
                     return value
                 return self._placeholder(kind, value)
 
-            text = pattern.sub(_replace, text)
+            text = detector.pattern.sub(_replace, text)
         return text
 
     def unmask(self, text: str) -> str:
@@ -174,7 +201,7 @@ class PiiVault:
         return pattern.sub(lambda m: self._by_placeholder[m.group(0)], text)
 
 
-def mask_request(request: ChatCompletionRequest, vault: PiiVault) -> ChatCompletionRequest:
+def mask_request(request: ChatCompletionRequest, vault: PiiMasker) -> ChatCompletionRequest:
     """Mask the text of every message (string contents and ``text`` parts).
 
     Args:
@@ -200,7 +227,7 @@ def mask_request(request: ChatCompletionRequest, vault: PiiVault) -> ChatComplet
     return request.model_copy(update={"messages": messages})
 
 
-def unmask_body(body: dict[str, Any], vault: PiiVault) -> dict[str, Any]:
+def unmask_body(body: dict[str, Any], vault: PiiMasker) -> dict[str, Any]:
     """Unmask the assistant text of every choice of a chat completion.
 
     Args:

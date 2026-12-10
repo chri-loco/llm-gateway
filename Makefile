@@ -1,4 +1,4 @@
-.PHONY: help env key infra migrate dev stop test test-integration lint format cascade mock bench demo
+.PHONY: help env key infra migrate dev stop test test-integration lint format cascade mock bench demo native bench-pii
 
 help:  ## List targets
 	@echo "env               create .env from .env.example with random secrets (never overwrites)"
@@ -15,6 +15,8 @@ help:  ## List targets
 	@echo "mock              mock provider on :9100 for benchmarks (M6)"
 	@echo "bench             overhead + throughput benchmarks (gateway must use the mock)"
 	@echo "demo              record the Grafana demo video into docs/media (gateway must use the mock)"
+	@echo "native            build the optional Rust PII engine (needs a Rust toolchain)"
+	@echo "bench-pii         compare the Python and Rust PII engines"
 
 env:
 	uv run python scripts/init_env.py
@@ -63,3 +65,11 @@ bench:
 
 demo:
 	uv run python scripts/record_demo.py
+
+native:
+	uv sync --group native
+	cargo fmt --manifest-path native/Cargo.toml --check
+	cargo clippy --manifest-path native/Cargo.toml --release -- -D warnings
+
+bench-pii: native
+	uv run python scripts/bench_pii.py

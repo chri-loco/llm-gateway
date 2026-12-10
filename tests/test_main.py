@@ -6,6 +6,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from app import main
 from app.config import Settings
+from app.domain.pii import PiiVault
 from app.infra.llm_verifier import LlmHitVerifier
 from app.infra.redis_cache import RedisResponseCache
 from app.infra.telemetry import OtelUsageMetrics, create_telemetry
@@ -238,6 +239,11 @@ async def test_governance_wiring_with_ledger_redis_and_telemetry(monkeypatch):
     FakeRedis.instances.clear()
     monkeypatch.setattr(main, "Redis", FakeRedis)
     monkeypatch.setattr(main, "create_telemetry", fake_telemetry)
+
+    def native_factory():
+        return PiiVault()
+
+    monkeypatch.setattr(main, "native_vault_factory", lambda: native_factory)
     settings = _settings(
         auth_enabled=True,
         usage_ledger_enabled=True,
@@ -265,6 +271,7 @@ async def test_governance_wiring_with_ledger_redis_and_telemetry(monkeypatch):
     ]
     assert access._spend._ledger_total.__self__ is buffer.sinks[0]
     assert state.chat_service._pii_masking is True
+    assert state.chat_service._pii_vault is native_factory
     assert len(FakeRedis.instances) == 1 and FakeRedis.instances[0].closed
 
 
@@ -319,3 +326,17 @@ async def test_cascade_tiers_from_config():
     assert (cascade._small.provider, cascade._small.model) == ("ollama", "qwen2.5:0.5b")
     assert cascade._large.model == "openai/gpt-oss-120b"
     assert (cascade._alias, cascade._max_small_chars) == ("auto", 99)
+
+
+def test_pii_engine_choice(monkeypatch):
+    def native_factory():
+        return PiiVault()
+
+    monkeypatch.setattr(main, "native_vault_factory", lambda: native_factory)
+    on = _settings(pii_masking_enabled=True)
+    assert main._pii_vault_factory(on) is native_factory
+    assert main._pii_vault_factory(on.model_copy(update={"native_pii_enabled": False})) is PiiVault
+    assert main._pii_vault_factory(on.model_copy(update={"pii_masking_enabled": False})) is PiiVault
+
+    monkeypatch.setattr(main, "native_vault_factory", lambda: None)  # extension not installed
+    assert main._pii_vault_factory(on) is PiiVault
