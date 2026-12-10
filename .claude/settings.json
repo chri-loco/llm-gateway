@@ -41,12 +41,14 @@
       "PowerShell(git show:*)",
       "Bash(gh run:*)",
       "PowerShell(gh run:*)",
+      "Bash(git push origin main)",
+      "PowerShell(git push origin main)",
       "Edit(./**)",
       "Write(./**)"
     ],
     "ask": [
-      "Bash(git push:*)",
-      "PowerShell(git push:*)",
+      "Bash(git push --force:*)",
+      "PowerShell(git push --force:*)",
       "Bash(git reset --hard:*)",
       "PowerShell(git reset --hard:*)"
     ],

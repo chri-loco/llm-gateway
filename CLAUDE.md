@@ -80,14 +80,16 @@ make infra / make stop       # local infra up (waits for healthchecks) / down
 git switch main  →  git switch -c feature/m<n>-<slug>
   → loop per step: write code → write/update mirrored tests → ruff + pytest green
   → /finish: docs + CHANGELOG + /uat → ONE commit → merge --no-ff into main → delete branch
-  → next milestone
+  → git push origin main → check CI with `gh run watch` → next milestone
 ```
 
 - One roadmap milestone at a time (`README.md` → Roadmap), on its own `feature/` branch. Never code on `main`.
 - At **every** step write the tests yourself and run them. Never start the next step with red lint or tests.
 - **Exactly one commit** per milestone, Conventional Commits, e.g. `feat(cache): exact + semantic cache with tenant-scoped keys (M2)`. It ticks the roadmap and adds the `CHANGELOG.md` entry.
 - Merge into `main` with `git merge --no-ff`, re-run pytest on `main`, delete the branch. **No PRs.**
-- Never commit `.env` or secrets. Never push unless asked.
+- After every merge, **push `main`** to `origin` and confirm CI is green; if CI fails, fix on a new branch.
+  Feature branches stay local. Never force-push.
+- Never commit `.env` or secrets.
 - Hooks in `.claude/settings.json` enforce this mechanically: ruff on every edited `.py`, pytest before ending a turn.
 
 ## Definition of Done
