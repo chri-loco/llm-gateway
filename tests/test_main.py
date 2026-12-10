@@ -127,6 +127,8 @@ async def test_cache_enabled_creates_index_warms_model_and_closes_redis(monkeypa
 
 
 async def test_exact_only_when_semantic_disabled(monkeypatch):
+    # An empty password must reach Redis as None, whatever the environment says.
+    monkeypatch.delenv("REDIS_PASSWORD", raising=False)
     FakeRedis.instances.clear()
     monkeypatch.setattr(main, "Redis", FakeRedis)
     settings = _settings(cache_enabled=True, semantic_cache_enabled=False)
