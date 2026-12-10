@@ -16,3 +16,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `make env` (`scripts/init_env.py`): creates `.env` from `.env.example` with random local secrets, never
   overwrites it; `make infra`, `make dev`, `make test` depend on it.
 - `CLAUDE.md` Autonomy rule: Claude performs every setup and verification step itself.
+- Workflow: after every merge, `main` is pushed to GitHub and CI is checked (`/finish`, `CLAUDE.md`).

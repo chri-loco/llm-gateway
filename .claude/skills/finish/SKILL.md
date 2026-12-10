@@ -58,10 +58,13 @@ git switch main
 git merge --no-ff feature/<branch> -m "Merge feature/<branch> (M<n>)"
 uv run pytest -q              # re-check on main after the merge
 git branch -d feature/<branch>
+git push origin main
+gh run watch --exit-status     # CI must be green
 ```
 
 - Conventional Commits types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
-- No PRs. Do **not** push unless the user asks.
+- No PRs. Push only `main`, never feature branches, never `--force`.
+- If CI fails: open a new `feature/fix-...` branch, fix, and go through this checklist again.
 - If the merge conflicts, stop and report; never resolve by discarding changes.
 
 ## 7. Report
