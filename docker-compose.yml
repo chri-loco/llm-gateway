@@ -49,6 +49,9 @@ services:
       - "127.0.0.1:9090:9090"   # Prometheus
     volumes:
       - observability-data:/data
+      # Provisioned "llm-gateway" dashboard (read-only; edit the JSON in the repo).
+      - ./observability/grafana/llm-gateway-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/llm-gateway.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/llmgw-dashboards:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health && curl -sf http://localhost:9090/-/ready"]
       interval: 10s

@@ -1,10 +1,33 @@
 """Client for any provider exposing the OpenAI chat-completions API (Groq, OpenAI...)."""
 
+import math
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
 
 from app.domain.chat import ChatCompletionRequest, ProviderReply, TokenUsage, openai_error
+
+
+def parse_retry_after(headers: Mapping[str, str]) -> float | None:
+    """Read ``Retry-After`` given in seconds (the form LLM APIs use; HTTP dates are ignored).
+
+    Args:
+        headers: Response headers (case-insensitive mapping).
+
+    Returns:
+        Non-negative seconds, or None when absent or not a number.
+    """
+    raw = headers.get("retry-after")
+    if raw is None:
+        return None
+    try:
+        seconds = float(raw)
+    except ValueError:
+        return None
+    if math.isnan(seconds) or seconds < 0:
+        return None
+    return seconds
 
 
 class OpenAICompatibleProvider:
@@ -88,4 +111,5 @@ class OpenAICompatibleProvider:
             status_code=response.status_code,
             body=body,
             usage=TokenUsage.from_response(body),
+            retry_after_s=None if response.is_success else parse_retry_after(response.headers),
         )

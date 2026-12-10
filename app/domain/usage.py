@@ -52,6 +52,10 @@ class UsageRecord(BaseModel):
         cost_saved_usd: List-price cost of those tokens; None if the model has no known price.
         verifier_tokens: Tokens spent verifying a semantic candidate (hit or rejected).
         verifier_cost_usd: Their list-price cost; None if no verification ran or no known price.
+        served_model: Model that actually answered (differs from ``model`` after a fallback);
+            None on cache hits.
+        attempts: Provider calls made, retries and fallbacks included; 0 on cache hits.
+        fallback: True if a fallback target answered.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -75,3 +79,6 @@ class UsageRecord(BaseModel):
     cost_saved_usd: Decimal | None = None
     verifier_tokens: int = Field(default=0, ge=0)
     verifier_cost_usd: Decimal | None = None
+    served_model: str | None = None
+    attempts: int = Field(default=0, ge=0)
+    fallback: bool = False

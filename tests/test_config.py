@@ -90,3 +90,45 @@ def test_timeout_must_be_positive(clean_env):
 def test_get_settings_is_cached():
     get_settings.cache_clear()
     assert get_settings() is get_settings()
+
+
+def test_routing_defaults(clean_env):
+    settings = Settings(_env_file=None)
+
+    assert settings.provider_names == ["groq"]
+    assert settings.fallback_models == {"openai/gpt-oss-120b": ["groq:openai/gpt-oss-20b"]}
+    assert settings.retry_policy.max_attempts == 3
+    assert settings.retry_policy.budget_s == 20.0
+    assert settings.chaos_enabled is False
+    assert settings.admin_token.get_secret_value() == ""
+
+
+def test_fallbacks_from_json_with_secondary_provider(clean_env):
+    clean_env.setenv("LLMGW_SECONDARY_PROVIDER_NAME", "openrouter")
+    clean_env.setenv("LLMGW_SECONDARY_PROVIDER_BASE_URL", "https://openrouter.ai/api/v1")
+    clean_env.setenv("LLMGW_SECONDARY_PROVIDER_API_KEY", "sk-or-secret")
+    clean_env.setenv("LLMGW_FALLBACK_MODELS", '{"m": ["openrouter:m:free", "groq:small"]}')
+
+    settings = Settings(_env_file=None)
+
+    assert settings.provider_names == ["groq", "openrouter"]
+    assert settings.fallback_models["m"] == ["openrouter:m:free", "groq:small"]
+    assert "sk-or-secret" not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"LLMGW_FALLBACK_MODELS": '{"m": ["nope:x"]}'},
+        {"LLMGW_FALLBACK_MODELS": '{"m": ["no-colon"]}'},
+        {"LLMGW_SECONDARY_PROVIDER_NAME": "other"},
+        {"LLMGW_SECONDARY_PROVIDER_NAME": "a:b", "LLMGW_SECONDARY_PROVIDER_BASE_URL": "x"},
+        {"LLMGW_RETRY_MAX_ATTEMPTS": "0"},
+    ],
+)
+def test_invalid_routing_config_is_rejected(clean_env, env):
+    for key, value in env.items():
+        clean_env.setenv(key, value)
+
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)

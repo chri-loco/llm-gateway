@@ -8,7 +8,7 @@ import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-SECRET_KEYS = ("POSTGRES_PASSWORD", "REDIS_PASSWORD")
+SECRET_KEYS = ("POSTGRES_PASSWORD", "REDIS_PASSWORD", "LLMGW_ADMIN_TOKEN")
 
 
 def _random_secret() -> str:

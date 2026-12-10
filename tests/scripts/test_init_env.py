@@ -72,3 +72,10 @@ def test_main_reports_without_printing_secrets(monkeypatch, capsys):
         out = capsys.readouterr().out
         assert expected in out
         assert "PASSWORD" not in out
+
+
+def test_admin_token_is_generated_like_the_passwords():
+    out = render_env("LLMGW_ADMIN_TOKEN=\nLLMGW_CHAOS_ENABLED=true\n", make_secret=lambda: "tok")
+
+    assert "LLMGW_ADMIN_TOKEN=tok" in out
+    assert "LLMGW_CHAOS_ENABLED=true" in out

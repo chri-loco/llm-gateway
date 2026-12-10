@@ -370,3 +370,44 @@ async def test_cache_and_embedding_failures_degrade_to_the_provider(
         assert cache.stored[0][2] == stored_vector
     assert "warning" in caplog.text.lower()
     assert "PRIVATE-PROMPT-7f3a" not in caplog.text
+
+
+# --- routing ---------------------------------------------------------------------------------
+
+
+async def test_fallback_reply_is_priced_at_served_model_and_never_cached():
+    reply = ProviderReply(
+        provider="groq",
+        status_code=200,
+        body=ANSWER,
+        usage=TokenUsage(prompt_tokens=1_000_000, completion_tokens=1_000_000),
+        served_model="small",
+        attempts=4,
+        fallback=True,
+    )
+    cache = FakeCache()
+
+    outcome = await _service(FakeProvider(reply), cache).complete(_request(), CTX)
+
+    r = outcome.record
+    assert (r.model, r.served_model, r.attempts, r.fallback) == ("m", "small", 4, True)
+    assert r.cost_usd == Decimal("0.3")  # small: 0.1 + 0.2 per million
+    assert cache.stored == []
+
+
+async def test_direct_reply_records_requested_model_and_one_attempt():
+    outcome = await _service(_ok_provider(), None).complete(_request(), CTX)
+
+    assert (outcome.record.served_model, outcome.record.attempts, outcome.record.fallback) == (
+        "m",
+        1,
+        False,
+    )
+
+
+async def test_cache_hit_records_no_attempt():
+    cache = FakeCache(exact=CacheHit(kind="exact", body=ANSWER, similarity=1.0))
+
+    outcome = await _service(_ok_provider(), cache).complete(_request(), CTX)
+
+    assert (outcome.record.attempts, outcome.record.served_model) == (0, None)

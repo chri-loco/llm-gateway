@@ -1,0 +1,11 @@
+# Mounted into grafana/otel-lgtm's provisioning folder by docker-compose.yml.
+apiVersion: 1
+
+providers:
+  - name: "llm-gateway"
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    options:
+      path: /otel-lgtm/llmgw-dashboards
+      foldersFromFilesStructure: false

@@ -3,8 +3,10 @@
 from functools import lru_cache
 from urllib.parse import quote
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.domain.resilience import RetryPolicy, Target
 
 
 class Settings(BaseSettings):
@@ -41,6 +43,19 @@ class Settings(BaseSettings):
         redis_host: Redis host.
         redis_port: Redis port.
         redis_password: Redis password (``REDIS_PASSWORD``).
+        secondary_provider_name: Optional second OpenAI-compatible provider (empty = none).
+        secondary_provider_base_url: Its API root.
+        secondary_provider_api_key: Its bearer token.
+        fallback_models: Requested model → ``provider:model`` fallbacks, tried in order.
+        retry_max_attempts: Calls per target before falling back.
+        retry_base_delay_s: Backoff cap of the first retry (doubles each retry, full jitter).
+        retry_max_delay_s: Longest single wait; a longer ``Retry-After`` means fall back now.
+        retry_budget_s: No retry starts after this many seconds since the request began.
+        breaker_failure_threshold: Consecutive retryable failures that open a target's circuit.
+        breaker_cooldown_s: Seconds a circuit stays open before probing.
+        breaker_probes: Trial requests let through while half-open.
+        chaos_enabled: Wrap providers with the chaos injector (admin API can then break them).
+        admin_token: Token for ``/admin`` endpoints (``X-LLMGW-Admin-Token``); empty disables them.
         otel_enabled: Export traces and metrics over OTLP.
         otel_endpoint: OTLP/HTTP collector root.
         otel_service_name: ``service.name`` resource attribute.
@@ -89,9 +104,73 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("REDIS_PASSWORD", "redis_password"),
     )
 
+    secondary_provider_name: str = Field(default="", pattern=r"^[^:]*$")
+    secondary_provider_base_url: str = ""
+    secondary_provider_api_key: SecretStr | None = None
+    fallback_models: dict[str, list[str]] = Field(
+        default_factory=lambda: {"openai/gpt-oss-120b": ["groq:openai/gpt-oss-20b"]}
+    )
+    retry_max_attempts: int = Field(default=3, ge=1, le=10)
+    retry_base_delay_s: float = Field(default=0.5, ge=0)
+    retry_max_delay_s: float = Field(default=8.0, ge=0)
+    retry_budget_s: float = Field(default=20.0, ge=0)
+    breaker_failure_threshold: int = Field(default=5, ge=1)
+    breaker_cooldown_s: float = Field(default=30.0, ge=0)
+    breaker_probes: int = Field(default=2, ge=1)
+    chaos_enabled: bool = False
+    admin_token: SecretStr = SecretStr("")
+
     otel_enabled: bool = False
     otel_endpoint: str = "http://127.0.0.1:4318"
     otel_service_name: str = "llm-gateway"
+
+    @model_validator(mode="after")
+    def _check_routing(self) -> "Settings":
+        """Reject fallbacks that are malformed or name a provider that is not configured.
+
+        Returns:
+            The settings, unchanged.
+
+        Raises:
+            ValueError: On a malformed target, an unknown provider, or a secondary provider
+                without a base URL.
+        """
+        if self.secondary_provider_name and not self.secondary_provider_base_url:
+            raise ValueError("LLMGW_SECONDARY_PROVIDER_BASE_URL is required with a name")
+        known = set(self.provider_names)
+        for specs in self.fallback_models.values():
+            for spec in specs:
+                provider = Target.parse(spec).provider
+                if provider not in known:
+                    msg = f"fallback {spec!r} names unknown provider {provider!r}; known: {known}"
+                    raise ValueError(msg)
+        return self
+
+    @property
+    def provider_names(self) -> list[str]:
+        """Configured providers: the primary, then the secondary if set.
+
+        Returns:
+            Provider names.
+        """
+        names = [self.provider_name]
+        if self.secondary_provider_name:
+            names.append(self.secondary_provider_name)
+        return names
+
+    @property
+    def retry_policy(self) -> RetryPolicy:
+        """Retry settings as a domain policy.
+
+        Returns:
+            The policy.
+        """
+        return RetryPolicy(
+            max_attempts=self.retry_max_attempts,
+            base_delay_s=self.retry_base_delay_s,
+            max_delay_s=self.retry_max_delay_s,
+            budget_s=self.retry_budget_s,
+        )
 
     @property
     def database_url(self) -> str:

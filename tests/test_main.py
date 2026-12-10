@@ -150,3 +150,64 @@ async def test_semantic_setup_failure_keeps_the_exact_cache(monkeypatch, caplog)
     assert isinstance(state.response_cache, RedisResponseCache)
     assert state.semantic_cache is None
     assert "exact cache only" in caplog.text
+
+
+async def test_router_wraps_providers_with_chaos_and_exposes_admin(monkeypatch):
+    from app.domain.chaos import ChaosControl
+    from app.infra.chaos import ChaosProvider
+    from app.services.router import ProviderRouter
+
+    settings = _settings(
+        chaos_enabled=True,
+        admin_token="adm",
+        secondary_provider_name="other",
+        secondary_provider_base_url="http://other/v1",
+        secondary_provider_api_key="k2",
+    )
+    app = main.create_app(settings)
+
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get("/admin/providers", headers={"X-LLMGW-Admin-Token": "adm"})
+        state = app.state
+        providers = state.router._providers
+
+    assert isinstance(state.router, ProviderRouter)
+    assert state.chat_service._provider is state.router
+    assert isinstance(state.chaos, ChaosControl)
+    assert set(providers) == {"groq", "other"}
+    assert all(isinstance(p, ChaosProvider) for p in providers.values())
+    assert resp.status_code == 200
+    assert set(resp.json()["chaos"]) == {"groq", "other"}
+
+
+async def test_without_chaos_providers_are_unwrapped_and_admin_is_hidden():
+    from app.infra.providers.openai_compatible import OpenAICompatibleProvider
+
+    app = main.create_app(_settings())
+
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get("/admin/providers")
+        providers = app.state.router._providers
+
+    assert app.state.chaos is None
+    assert isinstance(providers["groq"], OpenAICompatibleProvider)
+    assert resp.status_code == 404
+
+
+async def test_resilience_metrics_are_wired_with_telemetry(monkeypatch):
+    from app.infra.telemetry import OtelResilienceMetrics
+
+    def fake_telemetry(name, endpoint):
+        return create_telemetry(name, endpoint, InMemorySpanExporter(), InMemoryMetricReader())
+
+    monkeypatch.setattr(main, "create_telemetry", fake_telemetry)
+
+    _, state = await _get(main.create_app(_settings(otel_enabled=True)), "/health")
+
+    events = state.router._events
+    assert isinstance(events, OtelResilienceMetrics)
+    assert events._breaker_states() == {}

@@ -108,6 +108,10 @@ class ProviderReply(BaseModel):
         status_code: HTTP status to return to the client.
         body: OpenAI-format response or error object.
         usage: Tokens billed for this call (zero on errors).
+        retry_after_s: The provider's ``Retry-After`` in seconds, if it sent one.
+        served_model: Model that produced the reply, when routing changed or confirmed it.
+        attempts: Provider calls made to produce this reply (retries and fallbacks included).
+        fallback: True if the reply comes from a fallback target, not the requested one.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -116,6 +120,10 @@ class ProviderReply(BaseModel):
     status_code: int
     body: dict[str, Any]
     usage: TokenUsage = TokenUsage()
+    retry_after_s: float | None = None
+    served_model: str | None = None
+    attempts: int = Field(default=1, ge=0)
+    fallback: bool = False
 
     @property
     def ok(self) -> bool:
