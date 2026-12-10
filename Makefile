@@ -1,6 +1,7 @@
-.PHONY: help infra dev stop test lint format cascade
+.PHONY: help env infra dev stop test lint format cascade
 
 help:  ## List targets
+	@echo "env      create .env from .env.example with random secrets (never overwrites)"
 	@echo "infra    start local infra and wait until healthy"
 	@echo "dev      infra + gateway on http://localhost:8000"
 	@echo "stop     stop local infra"
@@ -9,7 +10,10 @@ help:  ## List targets
 	@echo "format   auto-format with ruff"
 	@echo "cascade  also start Ollama (M5)"
 
-infra:
+env:
+	uv run python scripts/init_env.py
+
+infra: env
 	docker compose up -d --wait
 
 dev: infra
@@ -27,9 +31,9 @@ format:
 	uv run ruff format .
 	uv run ruff check --fix .
 
-test: lint
+test: lint env
 	docker compose config -q
 	uv run pytest --cov
 
-cascade:
+cascade: env
 	docker compose --profile cascade up -d --wait

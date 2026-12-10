@@ -42,12 +42,13 @@ markers = [
 
 # --- coverage -------------------------------------------------------------
 [tool.coverage.run]
-source = ["app"]
+source = ["app", "scripts"]
 branch = true
 relative_files = true
 
 [tool.coverage.report]
 show_missing = true
+exclude_also = ['if __name__ == "__main__":']
 skip_covered = true
 
 # --- ruff -----------------------------------------------------------------
@@ -69,6 +70,6 @@ convention = "google"
 # --- mypy -----------------------------------------------------------------
 [tool.mypy]
 python_version = "3.12"
-files = ["app"]
+files = ["app", "scripts"]
 strict = true
 plugins = ["pydantic.mypy"]

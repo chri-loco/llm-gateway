@@ -75,11 +75,11 @@ model, call the provider with retry, fallback and circuit breaker, then record u
 Requirements: Docker, [uv](https://docs.astral.sh/uv/), `make` (optional; on Windows `winget install ezwinports.make`).
 
 ```bash
-cp .env.example .env        # set POSTGRES_PASSWORD and REDIS_PASSWORD
-make dev                    # infra up (waits for healthchecks) + gateway on http://localhost:8000
+make dev                    # .env with random local secrets + infra up (healthy) + gateway on :8000
 ```
 
-Without `make`: `docker compose up -d --wait && uv run dev`.
+Without `make`: `uv run python scripts/init_env.py && docker compose up -d --wait && uv run dev`.
+The `.env` is generated once from `.env.example` and never overwritten.
 
 Use it from any OpenAI client:
 

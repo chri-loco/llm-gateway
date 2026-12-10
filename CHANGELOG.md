@@ -13,3 +13,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Local infra in `docker-compose.yml`: Redis Stack, Postgres, Grafana OTel-LGTM, Ollama (profile `cascade`),
   all with healthchecks and fail-fast secrets.
 - `Makefile`, GitHub Actions CI, Claude Code skills (`/uat`, `/finish`) and hooks (ruff on edit, pytest on stop).
+- `make env` (`scripts/init_env.py`): creates `.env` from `.env.example` with random local secrets, never
+  overwrites it; `make infra`, `make dev`, `make test` depend on it.
+- `CLAUDE.md` Autonomy rule: Claude performs every setup and verification step itself.
