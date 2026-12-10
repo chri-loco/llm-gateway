@@ -25,6 +25,8 @@ class Settings(BaseSettings):
         provider_api_key: Provider API key; never logged.
         provider_timeout_s: Timeout of one provider call, in seconds.
         usage_ledger_enabled: Write one row per request to Postgres.
+        usage_flush_interval_s: Seconds between batched writes of usage records (ledger, spend
+            counters, metrics); also the most a crash can lose.
         postgres_host: Postgres host.
         postgres_port: Postgres port.
         postgres_user: Postgres user (``POSTGRES_USER``).
@@ -89,6 +91,7 @@ class Settings(BaseSettings):
     provider_timeout_s: float = Field(default=30.0, gt=0)
 
     usage_ledger_enabled: bool = True
+    usage_flush_interval_s: float = Field(default=0.5, gt=0, le=60)
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
     postgres_user: str = Field(

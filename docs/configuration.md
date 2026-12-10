@@ -19,6 +19,7 @@ Precedence: real environment variable > `.env` > default.
 | `LLMGW_PROVIDER_API_KEY` | none | Bearer token for the provider; secret, set with `make key` |
 | `LLMGW_PROVIDER_TIMEOUT_S` | `30` | Timeout of one provider call (> 0); exceeded → 504 |
 | `LLMGW_USAGE_LEDGER_ENABLED` | `true` | Write one row per request to Postgres |
+| `LLMGW_USAGE_FLUSH_INTERVAL_S` | `0.5` | Seconds between batched writes of usage records (ledger, spend counters, metrics), in `(0, 60]`; also the most a crash can lose and how far budget counters lag |
 | `LLMGW_POSTGRES_HOST` | `127.0.0.1` | Ledger host |
 | `LLMGW_POSTGRES_PORT` | `5432` | Ledger port |
 | `LLMGW_CACHE_ENABLED` | `true` | Serve repeated requests from Redis (exact cache); see [features/cache.md](features/cache.md) |

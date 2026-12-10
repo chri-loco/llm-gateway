@@ -16,6 +16,7 @@ dependencies = [
     "opentelemetry-sdk>=1.46.1",
     "pydantic-settings>=2.16.4",
     "redis>=8.2.0",
+    "sniffio>=1.3.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.56.0",
 ]
@@ -33,7 +34,10 @@ packages = ["app"]
 [dependency-groups]
 dev = [
     "aiosqlite>=0.22.1",
+    "imageio-ffmpeg>=0.8.2",
+    "locust>=2.48.0",
     "mypy>=2.4.1",
+    "playwright>=1.65.3",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",

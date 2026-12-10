@@ -38,6 +38,8 @@ Stack and Postgres as service containers, after `alembic upgrade head` and `alem
 | `make dev` | infra + migrations + gateway on http://localhost:8000 |
 | `make test` / `make test-integration` | Quality gates + unit tests / tests against real infra |
 | `make lint` / `make format` | Check / fix lint and formatting |
+| `make mock` / `make bench` | Mock provider on :9100 / overhead + throughput benchmarks against a gateway pointed at it ([benchmarks.md](features/benchmarks.md)) |
+| `make demo` | Record the Grafana demo video into `docs/media/` (Playwright headless Chromium; keep its browsers off C: with `PLAYWRIGHT_BROWSERS_PATH`, e.g. `D:\Cache\ms-playwright`) |
 
 ## Docstrings
 

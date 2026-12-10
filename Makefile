@@ -1,4 +1,4 @@
-.PHONY: help env key infra migrate dev stop test test-integration lint format cascade
+.PHONY: help env key infra migrate dev stop test test-integration lint format cascade mock bench demo
 
 help:  ## List targets
 	@echo "env               create .env from .env.example with random secrets (never overwrites)"
@@ -12,6 +12,9 @@ help:  ## List targets
 	@echo "lint              ruff check + format check + mypy"
 	@echo "format            auto-format with ruff"
 	@echo "cascade           also start Ollama (M5)"
+	@echo "mock              mock provider on :9100 for benchmarks (M6)"
+	@echo "bench             overhead + throughput benchmarks (gateway must use the mock)"
+	@echo "demo              record the Grafana demo video into docs/media (gateway must use the mock)"
 
 env:
 	uv run python scripts/init_env.py
@@ -50,3 +53,13 @@ test-integration: migrate
 
 cascade: env
 	docker compose --profile cascade up -d --wait
+
+mock:
+	uv run python scripts/mock_provider.py
+
+bench:
+	uv run python scripts/bench_overhead.py --n 1000 --warmup 50
+	uv run python scripts/bench_throughput.py --users 10 50 --duration 30
+
+demo:
+	uv run python scripts/record_demo.py

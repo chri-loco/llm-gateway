@@ -21,11 +21,16 @@ Apps change only their `base_url`.
 | Semantic cache false-hit rate (LLM judge) | < 2% | **0%** (0/29 near-misses) at 94% hit rate on paraphrases, 60 labeled pairs ([details](docs/features/cache.md#evaluation-scriptseval_semantic_cachepy)) |
 | Requests resolved without the large model (cascade) | — | **80%** (48/60 mixed prompts); small answers judged as good as the large model's in 96% ([details](docs/features/cascade.md#measured-2026-12-10-groq-free-tier-gpt-oss-20b--gpt-oss-120b)) |
 | Cost saved vs. direct calls to the large model | — | **−18%** on the eval mix; **−54%** on the requests the small tier answered (cost is dominated by the hard prompts that stay on the large model) |
-| Proxy latency overhead (p50 / p95) | < 10 ms | _TBD_ |
-| Max throughput (req/s, Locust) | — | _TBD_ |
+| Proxy latency overhead (p50 / p95) | < 10 ms | **6.1 / 9.2 ms** on the full uncached path, every feature on (auth, rate limit, budget, PII, ledger, OTel); cache hit answered in 5.9 ms end to end ([details](docs/features/benchmarks.md#measured-2026-12-10)) |
+| Max throughput (req/s, Locust) | — | **224** cache hits, **145** full path, **53** semantic-cache misses: one process on a 2-core laptop, 0 errors ([details](docs/features/benchmarks.md#throughput-bench_throughputpy-30-s-per-run-0-failures-in-every-run)) |
 | Availability during simulated provider outage | > 99% | **100%** (30/30) with the primary model failing 50% of calls; p95 746 ms ([details](docs/features/resilience.md#measured-2026-12-10-groq-free-tier-chaos-on-gpt-oss-120b)) |
 
-Demo video (90 s): _coming soon_. It shows the chaos endpoint taking a provider down and the fallback happening live in Grafana.
+**Demo** ([full video, 95 s](docs/media/demo.mp4)): chaos takes `gpt-oss-120b` down, the circuit breaker
+opens, traffic falls back to `gpt-oss-20b` and the error rate stays at 0%; then the breaker closes again.
+Three tenants, cache hits, cascade and PII masking run throughout. Recorded headless from the live
+Grafana dashboard by [`scripts/record_demo.py`](docs/features/benchmarks.md#demo-video).
+
+![Outage demo: breaker opens, fallbacks, error rate 0%](docs/media/demo-outage.gif)
 
 ## Architecture
 
@@ -159,6 +164,8 @@ uv run mypy              # strict type check
 uv run pytest --cov      # tests + coverage
 make test                # all of the above + compose validation (unit tests)
 make test-integration    # tests against real Redis Stack + Postgres (CI runs both)
+make mock / make bench   # mock provider / latency + throughput benchmarks (docs/features/benchmarks.md)
+make demo                # record the Grafana demo video (docs/media/)
 ```
 
 How each part works is documented in [docs/](docs/README.md).
@@ -209,7 +216,9 @@ tests/           # 1:1 mirror of app/
 | Rejected small answers recorded and billed (`escalation_cost_usd`) | Budgets and savings stay honest: the discarded call was paid for | One more cost column to explain |
 | Chaos injected inside the gateway, behind an admin token | Failures look exactly like real ones to retries, breakers, metrics and ledger | Simulates provider behaviour, not network partitions |
 | `grafana/otel-lgtm` all-in-one container for local observability | One service instead of four (collector, Prometheus, Tempo, Grafana), pre-wired | Dev only: production would run the components separately |
-| Python first, Rust hot path only if profiling demands it | Ship fast, optimise what is measured | Python overhead must be measured against the < 10 ms target |
+| Usage records queued and written in batches every 0.5 s | The per-request ledger insert and spend increment shared the event loop with the next requests (~3.4 ms each); now one multi-row `INSERT` per batch | A crash loses ≤ 0.5 s of records; budget counters lag by as much; a full queue (DB down) drops records and logs the count |
+| Benchmarks against a local mock provider | Measures the gateway, not Groq's latency or free-tier rate limits; deterministic (the mock's verifier always says no) | Real-provider latency is not in the numbers; load generator and gateway share the same 2 cores |
+| Python first, Rust hot path only if profiling demands it | Ship fast, optimise what is measured | Measured 6.1 ms p50 overhead in Python after profiling; what is left is framework and HTTP-client code |
 
 ## What didn't work
 
@@ -217,6 +226,7 @@ tests/           # 1:1 mirror of app/
 |---|---|---|
 | Semantic cache with a similarity threshold only (bge-small) | No threshold with zero false hits: 0.95 → 10% false hits at 42% hit rate; 0.99 → still 1 false hit, 3% hit rate | Similarity as candidate filter + LLM verifier: 0% false hits, 94% hit rate |
 | Small model self-escalation ("reply ESCALATE if not confident") | `gpt-oss-20b` escalated 0 of 48 times, including on the 2 answers it got wrong | Kept as a cheap safety net; quality comes from the routing rules and a capable small tier |
+| Assuming the overhead was in our code | py-spy under load: 56% of CPU in httpcore re-trying `import sniffio` (no longer pulled in by `anyio`; failed imports are not cached, so every call rescanned `sys.path` on disk) | `sniffio` as a direct dependency: overhead p50 10 → 6 ms, full-path throughput +70% |
 | Quora-duplicate cross-encoder as a local verifier | Paraphrases scored ≈ 0, "10 km → miles" vs "10 miles → km" scored 0.98 | `gpt-oss-20b` verifier |
 
 ## Roadmap
@@ -229,5 +239,5 @@ tests/           # 1:1 mirror of app/
 - [x] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
   The small tier is any OpenAI-compatible endpoint: Groq `gpt-oss-20b` → `gpt-oss-120b`
   by default, or a tiny Ollama model on CPU for offline dev
-- [ ] M6: Locust benchmarks, demo video
+- [x] M6: Locust benchmarks, latency overhead under 10 ms, demo video
 - [ ] Extra: Rust hot path with performance comparison

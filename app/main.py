@@ -45,6 +45,7 @@ from app.services.access import AccessService
 from app.services.cascade import CascadeProvider
 from app.services.chat import ChatService, SemanticCacheConfig
 from app.services.router import ProviderRouter
+from app.services.usage import BufferedUsageSink
 
 APP_VERSION = version("llm-gateway")
 
@@ -275,10 +276,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             application.state.admin_token = cfg.admin_token
             application.state.response_cache = cache
             application.state.semantic_cache = semantic
-            application.state.usage_sinks = sinks
+            buffer = BufferedUsageSink(sinks, cfg.usage_flush_interval_s) if sinks else None
+            application.state.usage_sinks = [buffer] if buffer is not None else []
+            if buffer is not None:
+                buffer.start()
             try:
                 yield
             finally:
+                if buffer is not None:
+                    await buffer.aclose()
                 if engine is not None:
                     await engine.dispose()
                 if telemetry is not None:

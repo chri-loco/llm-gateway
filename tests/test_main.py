@@ -65,7 +65,8 @@ async def test_lifespan_adds_ledger_and_metrics_sinks_when_enabled(monkeypatch):
 
     _, state = await _get(main.create_app(settings), "/health")
 
-    kinds = {type(s) for s in state.usage_sinks}
+    [buffer] = state.usage_sinks
+    kinds = {type(s) for s in buffer.sinks}
     assert kinds == {SqlUsageRepository, OtelUsageMetrics}
 
 
@@ -255,12 +256,14 @@ async def test_governance_wiring_with_ledger_redis_and_telemetry(monkeypatch):
     assert isinstance(access._events, OtelAccessMetrics)
     assert (access._default_rpm, access._cache_ttl_s) == (7, 5)
     # Ledger first, so a spend counter rebuilt from it already has the request.
-    assert [type(s) for s in state.usage_sinks] == [
+    [buffer] = state.usage_sinks
+    assert buffer._interval_s == 0.5
+    assert [type(s) for s in buffer.sinks] == [
         SqlUsageRepository,
         RedisSpendStore,
         OtelUsageMetrics,
     ]
-    assert access._spend._ledger_total.__self__ is state.usage_sinks[0]
+    assert access._spend._ledger_total.__self__ is buffer.sinks[0]
     assert state.chat_service._pii_masking is True
     assert len(FakeRedis.instances) == 1 and FakeRedis.instances[0].closed
 
@@ -285,7 +288,7 @@ async def test_budget_without_ledger_starts_counters_at_zero(monkeypatch):
     _, state = await _get(main.create_app(settings), "/health")
 
     assert state.access_service._spend._ledger_total is None
-    assert state.usage_sinks == [state.access_service._spend]
+    assert state.usage_sinks[0].sinks == [state.access_service._spend]
 
 
 def test_no_access_service_without_engine():

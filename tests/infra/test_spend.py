@@ -89,6 +89,29 @@ async def test_record_increments_only_existing_counters():
     assert "llmgw:spend:t:2026-11" not in redis.data
 
 
+async def test_record_many_increments_once_per_counter():
+    redis = FakeRedis()
+    calls = []
+    store = RedisSpendStore(redis)
+    incr = store._incr
+
+    async def counting_incr(keys, args):
+        calls.append(keys[0])
+        return await incr(keys=keys, args=args)
+
+    store._incr = counting_incr
+    assert await store.spent("t", "2026-12") == 0
+    assert await store.spent("u", "2026-12") == 0
+
+    await store.record_many(
+        [_record("0.5"), _record("0.25", "0.25"), _record(None), _record("1", tenant="u")]
+    )
+
+    assert sorted(calls) == ["llmgw:spend:t:2026-12", "llmgw:spend:u:2026-12"]
+    assert await store.spent("t", "2026-12") == Decimal("1")
+    assert await store.spent("u", "2026-12") == Decimal("1")
+
+
 async def test_lost_set_race_rereads():
     redis = FakeRedis()
 

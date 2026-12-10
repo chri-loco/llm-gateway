@@ -120,6 +120,8 @@ def test_instrumented_app_and_client_produce_spans():
     names = [s.name for s in spans.get_finished_spans()]
     assert any("/ping" in n for n in names)
     assert not any("/health" in n for n in names)  # health checks are excluded
+    assert not any(n.endswith((" http send", " http receive")) for n in names)  # no ASGI noise
+    assert sum("/ping" in n for n in names) == 1  # one server span per request
     telemetry.shutdown()
 
 

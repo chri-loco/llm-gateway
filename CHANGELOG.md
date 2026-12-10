@@ -80,6 +80,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - M5 `ProviderRouter.complete_on(target, request)`: start the chain at any `provider:model`.
 - M5 `scripts/eval_cascade.py` + `evals/cascade_prompts.jsonl` (60 prompts): 80% resolved without the
   large model, 96% judged parity on small answers, −18% cost on the mix (−54% per small-tier request).
+- M6 benchmarks against a local mock provider (`scripts/mock_provider.py`, `make mock`):
+  `scripts/bench_overhead.py` (sequential latency per path) and `scripts/bench_throughput.py`
+  (Locust `bench/locustfile.py` in a subprocess, 3 paths × concurrency levels), `make bench`.
+  Measured: overhead p50 6.1 ms / p95 9.2 ms with every feature on; 224 req/s on cache hits,
+  145 req/s on the full path (one process, 2-core laptop, 0 errors). Results in `evals/results/`.
+- M6 demo video `docs/media/demo.mp4` + outage GIF in the README, recorded headless from Grafana by
+  `scripts/record_demo.py` while `scripts/demo_traffic.py` drives normal traffic, an outage and the
+  recovery (`make demo`).
+- `LLMGW_USAGE_FLUSH_INTERVAL_S` (default 0.5): usage records are queued and written in batches.
 
 ### Changed
 
@@ -95,7 +104,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Cost is computed at the price of the model that actually answered (fallbacks included).
 - CI runs the integration tests too, against Redis Stack and Postgres service containers, after
   `alembic upgrade head` and `alembic check`; the embedding model is cached between runs.
+- Usage records go through `BufferedUsageSink`: queued in memory, flushed every 0.5 s with one
+  multi-row ledger `INSERT` and one spend increment per tenant (`BatchUsageSink.record_many`),
+  flushed on shutdown, bounded at 50,000 pending records (drops counted and logged). Removes ~3 ms
+  of per-request overhead; a crash can lose up to one interval of records.
+- No more OTel child spans per ASGI `send`/`receive` message (only the server and provider spans).
+- Dashboard queries use a 10 s min step (the lgtm datasource assumed a 60 s scrape, so rates were
+  averaged over 4 minutes).
 
 ### Fixed
 
 - `tests/test_main.py` no longer depends on `REDIS_PASSWORD` being unset (failed in CI, where it is set).
+- `sniffio` is now a direct dependency: without it httpcore retried a failing `import` on every
+  connection-pool operation, which took 56% of the gateway's CPU under load. Overhead p50 10 → 6 ms,
+  full-path throughput +70%.
+- Dashboard **Error rate** shows 0% instead of "No data" when there are no errors.
