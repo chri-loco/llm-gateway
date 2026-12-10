@@ -39,6 +39,14 @@ Top level is the composition root only: `main.py` (app factory, `GET /health`), 
 - Never log or trace provider API keys, gateway keys, or unmasked prompts when PII masking is on.
 - Every request records tokens, cost, latency, provider, cache status, tenant, feature.
 
+## Autonomy
+
+Do **everything** yourself; never hand a step back to the user. Install missing tools (`winget`, `uv`),
+start services, create local config (`make env`), fix the environment, run every check.
+Only when an action physically needs the user (UAC prompt, reboot, account login, a decision only they
+can make) do you still launch it yourself and tell them the single action required, e.g. "click Yes".
+This is a Windows machine: prefer commands that work in PowerShell and Git Bash.
+
 ## Hard rules
 
 - Python only via `uv` (`pyproject.toml` + `uv.lock`). **Never** `pip install`, never `requirements.txt`.
@@ -49,7 +57,7 @@ Top level is the composition root only: `main.py` (app factory, `GET /health`), 
 
 ## Tests
 
-- Mirror 1:1: `app/<layer>/<name>.py` → `tests/<layer>/test_<name>.py` (top level: `app/x.py` → `tests/test_x.py`). Every new or changed module gets its test file updated.
+- Mirror 1:1: `app/<layer>/<name>.py` → `tests/<layer>/test_<name>.py` (top level: `app/x.py` → `tests/test_x.py`; `scripts/x.py` → `tests/scripts/test_x.py`). Every new or changed module gets its test file updated.
 - `domain/` tests are pure unit tests. `infra/` tests use fakes or `httpx.MockTransport`; tests needing real Redis/Postgres are marked `@pytest.mark.integration`.
 - Never call real LLM providers in tests.
 
