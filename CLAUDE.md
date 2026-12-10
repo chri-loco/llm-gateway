@@ -47,6 +47,12 @@ Only when an action physically needs the user (UAC prompt, reboot, account login
 can make) do you still launch it yourself and tell them the single action required, e.g. "click Yes".
 This is a Windows machine: prefer commands that work in PowerShell and Git Bash.
 
+**Continuous mode:** work through the whole roadmap without stopping to ask. After a milestone is
+merged, pushed and green in CI, immediately branch the next one and continue, until every roadmap
+item is done. Stop only for: a genuine implementation doubt with no sensible default, spending money,
+or an action that physically needs the user. Otherwise decide, record the decision and its
+trade-off in the README "Design decisions" table, and keep going.
+
 ## Hard rules
 
 - Python only via `uv` (`pyproject.toml` + `uv.lock`). **Never** `pip install`, never `requirements.txt`.
