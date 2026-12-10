@@ -50,6 +50,11 @@ usage_records = Table(
     Column("fallback", Boolean, nullable=False, server_default=false()),
     Column("key_id", BigInteger().with_variant(Integer, "sqlite")),
     Column("pii_entities", SmallInteger, nullable=False, server_default="0"),
+    Column("cascade_tier", String(16)),
+    Column("cascade_reason", String(32)),
+    Column("escalated", Boolean, nullable=False, server_default=false()),
+    Column("escalation_tokens", Integer, nullable=False, server_default="0"),
+    Column("escalation_cost_usd", Numeric(18, 10)),
     # Budget reloads sum one tenant's month: (tenant, created_at) serves that range scan.
     Index("ix_usage_records_tenant_created_at", "tenant", "created_at"),
 )

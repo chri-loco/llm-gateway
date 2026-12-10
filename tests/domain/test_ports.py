@@ -80,3 +80,17 @@ def test_governance_implementations_satisfy_the_ports():
             return None
 
     assert isinstance(OtelAccessMetrics(Meter()), AccessEvents)
+
+
+def test_router_and_cascade_satisfy_targeted_provider():
+    from app.domain.ports import ChatProvider, TargetedProvider
+    from app.domain.resilience import RetryPolicy, Target
+    from app.services.cascade import CascadeProvider
+    from app.services.router import ProviderRouter
+
+    router = ProviderRouter({"p": FakeProvider()}, "p", {}, RetryPolicy())
+    assert isinstance(router, TargetedProvider)
+    cascade = CascadeProvider(
+        router, "auto", Target(provider="p", model="s"), Target(provider="p", model="l"), 10
+    )
+    assert isinstance(cascade, ChatProvider)

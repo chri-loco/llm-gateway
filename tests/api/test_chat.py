@@ -402,3 +402,34 @@ async def test_tenant_over_budget_gets_insufficient_quota(make_client):
     assert resp.status_code == 429
     assert resp.json()["error"]["type"] == "insufficient_quota"
     assert provider.calls == 0
+
+
+def test_cascade_headers():
+    from app.api.chat import cascade_headers
+
+    assert cascade_headers(_record()) == {}
+    assert cascade_headers(_record(cascade_tier="small", cascade_reason="simple")) == {
+        "X-LLMGW-Cascade": "small",
+        "X-LLMGW-Cascade-Reason": "simple",
+    }
+    escalated = _record(cascade_tier="large", cascade_reason="truncated", escalated=True)
+    assert cascade_headers(escalated)["X-LLMGW-Cascade"] == "escalated"
+
+
+async def test_cascade_reply_sets_headers(make_client):
+    from app.domain.chat import CascadeTrace
+
+    reply = ProviderReply(
+        provider="fake",
+        status_code=200,
+        body={},
+        served_model="m",
+        cascade=CascadeTrace(tier="small", reason="simple"),
+    )
+    client, _, sink = make_client(reply)
+
+    async with client:
+        resp = await client.post("/v1/chat/completions", json=BODY | {"model": "auto"})
+
+    assert resp.headers["x-llmgw-cascade"] == "small"
+    assert sink.records[0].cascade_tier == "small"

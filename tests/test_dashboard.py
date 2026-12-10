@@ -24,6 +24,7 @@ EXPORTED = {
     "llmgw_breaker_state",
     "llmgw_access_denied_total",
     "llmgw_pii_entities_total",
+    "llmgw_cascade_escalation_cost_USD_total",
 }
 
 

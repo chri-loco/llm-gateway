@@ -35,6 +35,20 @@ class ChatProvider(Protocol):
 
 
 @runtime_checkable
+class TargetedProvider(ChatProvider, Protocol):
+    """A ``ChatProvider`` that can also serve a request on a chosen ``provider:model``."""
+
+    async def complete_on(self, target: Target, request: ChatCompletionRequest) -> ProviderReply:
+        """Serve the request on ``target`` (and its fallbacks).
+
+        Args:
+            target: Provider and model to use; replaces ``request.model``.
+            request: Client request.
+        """
+        ...
+
+
+@runtime_checkable
 class Embedder(Protocol):
     """Turns text into a unit-length vector for the semantic cache."""
 

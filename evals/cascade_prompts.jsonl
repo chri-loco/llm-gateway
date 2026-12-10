@@ -1,0 +1,60 @@
+{"prompt": "What is the capital of Australia?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Translate 'Where is the train station?' into Italian.", "difficulty": "easy", "category": "translation"}
+{"prompt": "How many centimeters are in 2.5 meters?", "difficulty": "easy", "category": "conversion"}
+{"prompt": "What is the chemical symbol for gold?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Give me a synonym for 'happy'.", "difficulty": "easy", "category": "language"}
+{"prompt": "Who wrote 'Pride and Prejudice'?", "difficulty": "easy", "category": "fact"}
+{"prompt": "What is 15% of 80?", "difficulty": "easy", "category": "arithmetic"}
+{"prompt": "Correct the grammar: 'She don't like apples.'", "difficulty": "easy", "category": "language"}
+{"prompt": "What does HTTP stand for?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Convert 100 degrees Fahrenheit to Celsius.", "difficulty": "easy", "category": "conversion"}
+{"prompt": "What is the largest planet in the solar system?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Translate 'thank you very much' into Spanish.", "difficulty": "easy", "category": "translation"}
+{"prompt": "Write a one-sentence birthday message for a colleague.", "difficulty": "easy", "category": "writing"}
+{"prompt": "What is the plural of 'mouse'?", "difficulty": "easy", "category": "language"}
+{"prompt": "How many days are there in February in a leap year?", "difficulty": "easy", "category": "fact"}
+{"prompt": "What is the boiling point of water at sea level in Celsius?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Summarize in one sentence: The meeting was moved from Monday to Wednesday because the client is travelling.", "difficulty": "easy", "category": "summarize"}
+{"prompt": "What is the square root of 144?", "difficulty": "easy", "category": "arithmetic"}
+{"prompt": "Name the three primary colors of light.", "difficulty": "easy", "category": "fact"}
+{"prompt": "What is the opposite of 'generous'?", "difficulty": "easy", "category": "language"}
+{"prompt": "In which continent is Kenya?", "difficulty": "easy", "category": "fact"}
+{"prompt": "What does CPU stand for?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Translate 'good night' into German.", "difficulty": "easy", "category": "translation"}
+{"prompt": "How many minutes are in 3.5 hours?", "difficulty": "easy", "category": "conversion"}
+{"prompt": "Who painted the Mona Lisa?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Write a polite one-line reply declining a meeting invitation.", "difficulty": "easy", "category": "writing"}
+{"prompt": "What is 12 multiplied by 13?", "difficulty": "easy", "category": "arithmetic"}
+{"prompt": "What gas do plants absorb from the air for photosynthesis?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Is a tomato botanically a fruit or a vegetable?", "difficulty": "easy", "category": "fact"}
+{"prompt": "What is the currency of Japan?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Rewrite more formally: 'Hey, can you send me the file asap?'", "difficulty": "easy", "category": "writing"}
+{"prompt": "How many sides does a hexagon have?", "difficulty": "easy", "category": "fact"}
+{"prompt": "What year did World War II end?", "difficulty": "easy", "category": "fact"}
+{"prompt": "What is the freezing point of water in Fahrenheit?", "difficulty": "easy", "category": "fact"}
+{"prompt": "Give a one-word title for a story about a lost dog finding its home.", "difficulty": "easy", "category": "writing"}
+{"prompt": "What language is mainly spoken in Brazil?", "difficulty": "easy", "category": "fact"}
+{"prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?", "difficulty": "hard", "category": "trap"}
+{"prompt": "How many times does the letter 'r' appear in the word 'strawberry'?", "difficulty": "hard", "category": "trap"}
+{"prompt": "If today is Wednesday, what day of the week will it be 100 days from now?", "difficulty": "hard", "category": "reasoning"}
+{"prompt": "Alice is taller than Bob. Bob is taller than Carol. Dan is shorter than Carol. Who is the second shortest?", "difficulty": "hard", "category": "reasoning"}
+{"prompt": "A train leaves at 14:45 and the trip takes 3 hours 50 minutes. At what time does it arrive?", "difficulty": "hard", "category": "reasoning"}
+{"prompt": "I have 3 boxes; each has 4 bags; each bag has 5 marbles, but 2 bags in total are empty. How many marbles are there?", "difficulty": "hard", "category": "reasoning"}
+{"prompt": "What is the sum of all integers from 1 to 200 that are divisible by 7?", "difficulty": "hard", "category": "math"}
+{"prompt": "Which is larger: 2^30 or 10^9? By roughly what factor?", "difficulty": "hard", "category": "math"}
+{"prompt": "A shop raises a price by 20% and then lowers the new price by 20%. What is the net change in percent?", "difficulty": "hard", "category": "trap"}
+{"prompt": "If 5 machines make 5 widgets in 5 minutes, how long do 100 machines take to make 100 widgets?", "difficulty": "hard", "category": "trap"}
+{"prompt": "What is the probability of getting at least one six when rolling two fair dice?", "difficulty": "hard", "category": "math"}
+{"prompt": "Sort these by population, largest first: Canada, Italy, Japan, Egypt.", "difficulty": "hard", "category": "reasoning"}
+{"prompt": "Write a Python function that returns the n-th Fibonacci number in O(log n) time.\n```python\ndef fib(n):\n    ...\n```", "difficulty": "hard", "category": "code"}
+{"prompt": "Prove that there are infinitely many prime numbers.", "difficulty": "hard", "category": "proof"}
+{"prompt": "Explain step by step how a public-key TLS handshake establishes a shared secret.", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "What are the trade-offs between optimistic and pessimistic locking in a database?", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "Design a rate limiter for an API used by thousands of tenants.", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "Find the bug:\n```js\nfor (var i = 0; i < 3; i++) { setTimeout(() => console.log(i), 0) }\n```", "difficulty": "hard", "category": "code"}
+{"prompt": "Derive the formula for the sum of a geometric series.", "difficulty": "hard", "category": "proof"}
+{"prompt": "Compare and contrast TCP and UDP for real-time video.", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "Our p95 latency doubled after a deploy. How would you find the root cause?", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "Optimize this SQL: SELECT * FROM orders WHERE YEAR(created_at) = 2026;", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "Propose an architecture for a multi-region chat application with message ordering.", "difficulty": "hard", "category": "multi_step"}
+{"prompt": "Show that the product of two odd integers is odd, with a proof.", "difficulty": "hard", "category": "proof"}

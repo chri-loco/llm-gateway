@@ -124,3 +124,9 @@ async def test_counter_on_real_redis(monkeypatch):
         async for key in client.scan_iter(match=f"{prefix}*"):
             await client.delete(key)
         await client.aclose()
+
+
+def test_record_cost_includes_cascade_escalation():
+    record = _record("0.01", "0.002").model_copy(update={"escalation_cost_usd": Decimal("0.003")})
+
+    assert record_cost(record) == Decimal("0.015")

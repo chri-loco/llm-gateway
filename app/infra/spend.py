@@ -1,8 +1,8 @@
 """Monthly spend per tenant on Redis, rebuilt from the SQL ledger: ``SpendStore`` + ``UsageSink``.
 
-``llmgw:spend:<tenant>:<YYYY-MM>`` holds the tenant's list-price spend of the month (answers plus
-verifier calls). Budget checks read it on every request, so it must be one Redis ``GET``, not a
-SQL ``SUM``.
+``llmgw:spend:<tenant>:<YYYY-MM>`` holds the tenant's list-price spend of the month (answers,
+verifier calls and rejected cascade answers). Budget checks read it on every request, so it must
+be one Redis ``GET``, not a SQL ``SUM``.
 
 - **Read** (``spent``): if the counter is missing (first use, Redis restart, eviction), it is
   rebuilt from the ledger with ``SET NX`` and a 40-day TTL, so the ledger stays the source of truth.
@@ -56,9 +56,11 @@ def record_cost(record: UsageRecord) -> Decimal:
         record: Usage record.
 
     Returns:
-        Answer cost plus verifier cost; unknown prices count as zero.
+        Answer, verifier and rejected small-tier (cascade escalation) costs; unknown prices count
+        as zero.
     """
-    return (record.cost_usd or Decimal(0)) + (record.verifier_cost_usd or Decimal(0))
+    costs = (record.cost_usd, record.verifier_cost_usd, record.escalation_cost_usd)
+    return sum((c for c in costs if c is not None), Decimal(0))
 
 
 class RedisSpendStore:

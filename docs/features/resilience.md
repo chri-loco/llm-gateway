@@ -7,6 +7,9 @@ prove it works.
 
 ## Flow (`app/services/router.py`)
 
+`complete(request)` starts the chain at the primary provider; `complete_on(target, request)` starts it
+at any configured `provider:model` (used by the model cascade for its tiers).
+
 `ProviderRouter` is itself a `ChatProvider`, so `ChatService` does not know it exists. For each
 request it walks a **target chain** (`provider:model`):
 

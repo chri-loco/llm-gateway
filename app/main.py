@@ -23,7 +23,7 @@ from app.domain.ports import (
     ResponseCache,
     UsageSink,
 )
-from app.domain.resilience import CircuitBreaker
+from app.domain.resilience import CircuitBreaker, Target
 from app.infra.chaos import ChaosProvider
 from app.infra.db import create_engine
 from app.infra.embeddings import FastEmbedEmbedder
@@ -42,6 +42,7 @@ from app.infra.telemetry import (
 )
 from app.infra.usage_repository import SqlUsageRepository
 from app.services.access import AccessService
+from app.services.cascade import CascadeProvider
 from app.services.chat import ChatService, SemanticCacheConfig
 from app.services.router import ProviderRouter
 
@@ -251,8 +252,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             # The verifier calls the primary provider directly: it must fail fast, not retry.
             cache, semantic = await _create_cache(cfg, redis, providers[cfg.provider_name])
+            cascade = None
+            if cfg.cascade_enabled:
+                cascade = CascadeProvider(
+                    router,
+                    alias=cfg.cascade_alias,
+                    small=Target.parse(cfg.cascade_small_target),
+                    large=Target.parse(cfg.cascade_large_target),
+                    max_small_chars=cfg.cascade_max_small_chars,
+                )
             application.state.chat_service = ChatService(
-                router,
+                cascade or router,
                 clock=_utc_now,
                 cache=cache,
                 semantic=semantic,
@@ -260,6 +270,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             application.state.access_service = access
             application.state.router = router
+            application.state.cascade = cascade
             application.state.chaos = chaos
             application.state.admin_token = cfg.admin_token
             application.state.response_cache = cache

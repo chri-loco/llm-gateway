@@ -7,10 +7,10 @@ With `LLMGW_OTEL_ENABLED=true` the gateway exports traces and metrics over OTLP/
 
 | Signal | Source | Content |
 |---|---|---|
-| Server spans | FastAPI instrumentation | One span per request (`/health` excluded), with `llmgw.request_id`, `llmgw.tenant`, `llmgw.feature`, `llmgw.provider`, `llmgw.model`, `llmgw.tokens.prompt`, `llmgw.tokens.completion`, `llmgw.cost_usd`, `llmgw.cache.status`, `llmgw.cache.kind`, `llmgw.cache.similarity`, `llmgw.cache.tokens_saved`, `llmgw.cache.verifier_tokens`, `llmgw.attempts`, `llmgw.fallback`, `llmgw.served_model`, `llmgw.key_id`, `llmgw.pii.entities` (never the prompt, the cached text, the key or the masked values) |
+| Server spans | FastAPI instrumentation | One span per request (`/health` excluded), with `llmgw.request_id`, `llmgw.tenant`, `llmgw.feature`, `llmgw.provider`, `llmgw.model`, `llmgw.tokens.prompt`, `llmgw.tokens.completion`, `llmgw.cost_usd`, `llmgw.cache.status`, `llmgw.cache.kind`, `llmgw.cache.similarity`, `llmgw.cache.tokens_saved`, `llmgw.cache.verifier_tokens`, `llmgw.attempts`, `llmgw.fallback`, `llmgw.served_model`, `llmgw.key_id`, `llmgw.pii.entities`, `llmgw.cascade.tier`, `llmgw.cascade.reason`, `llmgw.cascade.escalated` (never the prompt, the cached text, the key or the masked values) |
 | Client spans | httpx instrumentation of the provider client | One child span per provider call: method, URL, status, duration |
 | HTTP metrics | FastAPI instrumentation | Request duration and active requests per route |
-| Business metrics | `OtelUsageMetrics` | `llmgw.requests`, `llmgw.tokens` (`type`=prompt/completion), `llmgw.cost` (USD), `llmgw.provider.latency` (ms histogram; on cache hits the lookup time), `llmgw.cache.tokens_saved`, `llmgw.cache.cost_saved` (USD), `llmgw.cache.verifier_cost` (USD), `llmgw.pii.entities` (`tenant`, `feature` only); attributes `tenant`, `feature`, `provider` (`cache` on hits), `model`, `status_code`, `cache_status`, `cache_kind` (`exact`/`semantic`/`none`), `fallback` |
+| Business metrics | `OtelUsageMetrics` | `llmgw.requests`, `llmgw.tokens` (`type`=prompt/completion), `llmgw.cost` (USD), `llmgw.provider.latency` (ms histogram; on cache hits the lookup time), `llmgw.cache.tokens_saved`, `llmgw.cache.cost_saved` (USD), `llmgw.cache.verifier_cost` (USD), `llmgw.pii.entities` (`tenant`, `feature` only), `llmgw.cascade.escalation_cost` (USD, plus `reason`); attributes `tenant`, `feature`, `provider` (`cache` on hits), `model`, `status_code`, `cache_status`, `cache_kind` (`exact`/`semantic`/`none`), `fallback`, `cascade_tier` (`small`/`large`/`none`) |
 | Governance metrics | `OtelAccessMetrics` | `llmgw.access.denied` (requests refused before any provider call; `code` = invalid_api_key / auth_unavailable / rate_limit_exceeded / insufficient_quota, `tenant` or `unknown`) |
 | Resilience metrics | `OtelResilienceMetrics` | `llmgw.provider.attempts` (every provider call, retries included; `provider`, `model`, `status_code`, `outcome` = ok/retryable/client_error), `llmgw.fallbacks` (`source`, `destination`), `llmgw.breaker.state` (gauge: 0 closed, 1 half-open, 2 open, per `target`) |
 
@@ -37,6 +37,7 @@ panel queries a metric the gateway does not export, or if an exported metric has
 | Traffic and latency | requests/s by status; p50/p95 latency by cache status |
 | Resilience | provider calls by outcome (retries visible), fallbacks by source → destination, circuit breaker state timeline |
 | Cost and cache | cost per tenant (USD/h), requests by cache status and kind, tokens billed vs served from cache |
+| Model cascade | `auto` requests by tier, cascade cost vs rejected small answers |
 | Governance | requests refused by code (invalid key, rate limit, budget), PII values masked per tenant |
 
 ## Where to look

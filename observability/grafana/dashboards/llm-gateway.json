@@ -745,6 +745,96 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Model cascade",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Cascade requests by tier",
+      "description": "model=auto requests answered by the small or the large tier (cache hits excluded).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cascade_tier) (rate(llmgw_requests_total{cascade_tier!=\"none\", provider!=\"cache\"}[$__rate_interval])) or vector(0)",
+          "legendFormat": "{{cascade_tier}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Cascade cost: answers vs rejected small answers (USD / h)",
+      "description": "What the cascade spends, and how much of it goes to small-tier answers the gate threw away.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(llmgw_cost_USD_total{cascade_tier!=\"none\"}[$__rate_interval])) * 3600 or vector(0)",
+          "legendFormat": "answers"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(llmgw_cascade_escalation_cost_USD_total[$__rate_interval])) * 3600 or vector(0)",
+          "legendFormat": "rejected small answers"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ],
   "templating": {

@@ -71,6 +71,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - M4 ledger columns `key_id`, `pii_entities`; metrics `llmgw_access_denied_total`,
   `llmgw_pii_entities_total`; span attributes `llmgw.key_id`, `llmgw.pii.entities`; dashboard row
   **Governance**.
+- M5 model cascade for `model: "auto"` (`LLMGW_CASCADE_*`): routing rules (tools, long input, code,
+  proofs, multi-step) → small tier (`gpt-oss-20b`) with an escalation instruction → gate (error,
+  empty, truncated, refusal, `ESCALATE`) → large tier (`gpt-oss-120b`). Headers `X-LLMGW-Cascade`,
+  `X-LLMGW-Cascade-Reason`; ledger columns `cascade_tier`, `cascade_reason`, `escalated`,
+  `escalation_tokens`, `escalation_cost_usd` (migration `0005`, counted in budgets); metric
+  `llmgw_cascade_escalation_cost_USD_total`, `cascade_tier` attribute; dashboard row **Model cascade**.
+- M5 `ProviderRouter.complete_on(target, request)`: start the chain at any `provider:model`.
+- M5 `scripts/eval_cascade.py` + `evals/cascade_prompts.jsonl` (60 prompts): 80% resolved without the
+  large model, 96% judged parity on small answers, −18% cost on the mix (−54% per small-tier request).
 
 ### Changed
 

@@ -50,6 +50,11 @@ Precedence: real environment variable > `.env` > default.
 | `LLMGW_DEFAULT_RPM_LIMIT` | `60` | Requests per minute of keys created without their own limit (≥ 1) |
 | `LLMGW_BUDGET_ENABLED` | `true` | Refuse requests of tenants over their monthly budget (needs auth; counters in Redis, rebuilt from the ledger) |
 | `LLMGW_PII_MASKING_ENABLED` | `false` (`.env.example`: `true`) | Mask emails, IBANs, cards, phones and IPv4 addresses before the cache and the provider see the request |
+| `LLMGW_CASCADE_ENABLED` | `true` | Answer the alias model through the model cascade; see [features/cascade.md](features/cascade.md) |
+| `LLMGW_CASCADE_ALIAS` | `auto` | Model name that triggers the cascade |
+| `LLMGW_CASCADE_SMALL_TARGET` | `groq:openai/gpt-oss-20b` | Cheap tier (`provider:model`, provider must be configured) |
+| `LLMGW_CASCADE_LARGE_TARGET` | `groq:openai/gpt-oss-120b` | Strong tier |
+| `LLMGW_CASCADE_MAX_SMALL_CHARS` | `4000` | Longer request texts go straight to the large tier |
 | `LLMGW_CHAOS_ENABLED` | `false` (`.env.example`: `true`) | Wrap providers with the chaos injector; never in production |
 | `LLMGW_OTEL_ENABLED` | `false` (`.env.example`: `true`) | Export traces and metrics over OTLP/HTTP |
 | `LLMGW_OTEL_ENDPOINT` | `http://127.0.0.1:4318` | OTLP/HTTP collector root |

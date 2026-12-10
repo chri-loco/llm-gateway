@@ -205,3 +205,26 @@ def test_access_metrics_count_refusals_by_code_and_tenant():
         for p in _metrics(reader)["llmgw.access.denied"]
     }
     assert points == {("invalid_api_key", "unknown"): 1, ("rate_limit_exceeded", "team-a"): 2}
+
+
+async def test_cascade_tier_attribute_and_escalation_cost():
+    telemetry, _, reader = _telemetry()
+    metrics = OtelUsageMetrics(telemetry.meter())
+
+    await metrics.record(
+        _record(
+            Decimal("0.01"),
+            cascade_tier="large",
+            cascade_reason="escalate",
+            escalated=True,
+            escalation_cost_usd=Decimal("0.002"),
+        )
+    )
+    await metrics.record(_record(Decimal("0.01")))
+
+    points = _metrics(reader)
+    tiers = {p.attributes["cascade_tier"] for p in points["llmgw.requests"]}
+    assert tiers == {"large", "none"}
+    [cost] = points["llmgw.cascade.escalation_cost"]
+    assert cost.value == 0.002
+    assert cost.attributes["reason"] == "escalate"
