@@ -73,4 +73,5 @@ gh run watch --exit-status     # CI must be green
 
 ## 7. Report
 
-Print the step table, the commit hash, and the path of the UAT file. Then name the next roadmap milestone.
+Print the step table, the commit hash, and the path of the UAT file. Then, in continuous mode
+(`CLAUDE.md` → Autonomy), immediately branch the next roadmap milestone and start it without asking.

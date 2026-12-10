@@ -34,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `make key` (`scripts/set_secret.py`): stores the provider key from the clipboard, checks the `gsk_`
   prefix, never prints it.
 - `make test-integration`: tests against the real Postgres.
+- `CLAUDE.md` continuous mode: Claude works through the whole roadmap milestone after milestone without stopping to ask.
 
 ### Changed
 
