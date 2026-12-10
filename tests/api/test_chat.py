@@ -42,12 +42,13 @@ class Sink:
 
 @pytest.fixture
 def make_client():
-    def _make(reply, cache=None):
+    def _make(reply, cache=None, access=None):
         provider = FakeProvider(reply)
         sink = Sink()
         app = FastAPI()
         register_error_handlers(app)
         app.include_router(chat.router)
+        app.state.access_service = access
         service = ChatService(
             provider,
             clock=lambda: datetime(2026, 12, 10, tzinfo=UTC),
@@ -316,3 +317,88 @@ async def test_fallback_is_visible_to_the_client(make_client):
     assert resp.headers["x-llmgw-attempts"] == "3"
     assert resp.headers["x-llmgw-fallback"] == "true"
     assert sink.records[0].fallback is True
+
+
+# --- governance: virtual keys, rate limits, budgets ---------------------------------------
+
+OK_REPLY = ProviderReply(provider="fake", status_code=200, body={"choices": []})
+
+
+def _access(limiter=None, spend=None):
+    from app.services.access import AccessService
+    from tests.services.test_access import FakeKeys
+
+    return AccessService(
+        FakeKeys(), clock=lambda: datetime(2026, 12, 10, tzinfo=UTC), limiter=limiter, spend=spend
+    )
+
+
+@pytest.mark.parametrize("auth", [None, "Basic x", "Bearer llmgw_unknown"])
+async def test_missing_or_bad_key_is_openai_401_without_provider_call(make_client, auth):
+    client, provider, sink = make_client(OK_REPLY, access=_access())
+    headers = {} if auth is None else {"Authorization": auth}
+
+    async with client:
+        resp = await client.post("/v1/chat/completions", json=BODY, headers=headers)
+
+    assert resp.status_code == 401
+    assert resp.json()["error"]["code"] == "invalid_api_key"
+    assert provider.calls == 0
+    assert sink.records == []
+
+
+async def test_valid_key_bills_its_tenant_not_the_header(make_client):
+    from tests.services.test_access import FakeLimiter
+
+    access = _access(limiter=FakeLimiter())
+    issued = await access.create_key("team-a", "search")
+    client, provider, sink = make_client(OK_REPLY, access=access)
+
+    async with client:
+        resp = await client.post(
+            "/v1/chat/completions",
+            json=BODY,
+            headers={"Authorization": f"Bearer {issued.key}", "X-LLMGW-Tenant": "team-b"},
+        )
+
+    assert resp.status_code == 200
+    assert resp.headers["x-ratelimit-limit-requests"] == "60"
+    assert resp.headers["x-ratelimit-remaining-requests"] == "59"
+    [record] = sink.records
+    assert (record.tenant, record.key_id) == ("team-a", issued.api_key.id)
+
+
+async def test_rate_limited_key_gets_429_with_retry_after(make_client):
+    from tests.services.test_access import FakeLimiter
+
+    access = _access(limiter=FakeLimiter(allowed=False))
+    issued = await access.create_key("t", "k")
+    client, provider, _ = make_client(OK_REPLY, access=access)
+
+    async with client:
+        resp = await client.post(
+            "/v1/chat/completions", json=BODY, headers={"Authorization": f"Bearer {issued.key}"}
+        )
+
+    assert resp.status_code == 429
+    assert resp.json()["error"]["code"] == "rate_limit_exceeded"
+    assert resp.headers["retry-after"] == "2"
+    assert provider.calls == 0
+
+
+async def test_tenant_over_budget_gets_insufficient_quota(make_client):
+    from tests.services.test_access import FakeSpend
+
+    access = _access(spend=FakeSpend("5"))
+    issued = await access.create_key("t", "k")
+    await access.set_budget("t", Decimal("5"))
+    client, provider, _ = make_client(OK_REPLY, access=access)
+
+    async with client:
+        resp = await client.post(
+            "/v1/chat/completions", json=BODY, headers={"Authorization": f"Bearer {issued.key}"}
+        )
+
+    assert resp.status_code == 429
+    assert resp.json()["error"]["type"] == "insufficient_quota"
+    assert provider.calls == 0

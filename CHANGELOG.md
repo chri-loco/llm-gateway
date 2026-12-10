@@ -57,9 +57,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   `llmgw_provider_attempts_total`, `llmgw_fallbacks_total`, `llmgw_breaker_state`.
 - M3 provisioned Grafana dashboard **llm-gateway** (`observability/grafana/`), validated by
   `tests/test_dashboard.py`.
+- M4 virtual keys: `llmgw_...` keys stored as SHA-256 hashes (`api_keys`, `tenants`, migration `0004`),
+  `Authorization: Bearer` on `/v1` (`LLMGW_AUTH_ENABLED`, default on); the tenant comes from the key.
+  Admin API `POST/GET /admin/keys`, `DELETE /admin/keys/{id}`, `PUT /admin/tenants/{tenant}/budget`,
+  `GET /admin/tenants/{tenant}`.
+- M4 per-key token-bucket rate limit in Redis (atomic Lua, server clock; `LLMGW_RATE_LIMIT_ENABLED`,
+  `LLMGW_DEFAULT_RPM_LIMIT`): OpenAI-style `429 rate_limit_exceeded` with `Retry-After` and
+  `x-ratelimit-*` headers.
+- M4 monthly tenant budgets (`LLMGW_BUDGET_ENABLED`): `429 insufficient_quota`; spend counters in Redis
+  rebuilt from the ledger.
+- M4 PII masking (`LLMGW_PII_MASKING_ENABLED`): emails, IBANs, cards, phones, IPv4 masked before the cache,
+  verifier and provider, restored in the answer.
+- M4 ledger columns `key_id`, `pii_entities`; metrics `llmgw_access_denied_total`,
+  `llmgw_pii_entities_total`; span attributes `llmgw.key_id`, `llmgw.pii.entities`; dashboard row
+  **Governance**.
 
 ### Changed
 
+- Without a virtual key, `/v1/chat/completions` now returns 401 (set `LLMGW_AUTH_ENABLED=false` for
+  the previous header-based tenant attribution).
 - `make env` now also appends variables added to `.env.example` to an existing `.env`.
 - Uvicorn starts the `app.main:create_app` factory: importing `app.main` has no side effects.
 - `make test` runs unit tests only (`-m "not integration"`).

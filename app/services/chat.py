@@ -1,4 +1,10 @@
-"""Chat-completion use case: cache lookup, provider call, pricing, and the usage record."""
+"""Chat-completion use case: PII masking, cache lookup, provider call, pricing, usage record.
+
+With PII masking on, the request is masked first, so the cache, the semantic verifier and the
+provider all see placeholders only; the answer is unmasked just before it goes back to the client.
+Two requests that differ only in their PII values therefore share a cache entry, which is safe:
+the provider never saw the values, so its answer cannot depend on them.
+"""
 
 import logging
 import time
@@ -21,6 +27,7 @@ from app.domain.cache import (
     semantic_text,
 )
 from app.domain.chat import ChatCompletionRequest, ProviderReply, TokenUsage
+from app.domain.pii import PiiVault, mask_request, unmask_body
 from app.domain.ports import ChatProvider, Embedder, HitVerifier, ResponseCache
 from app.domain.pricing import DEFAULT_PRICES, ModelPrice, cost_usd
 from app.domain.usage import CacheStatus, RequestContext, UsageRecord
@@ -95,6 +102,7 @@ class ChatService:
         prices: Mapping[str, ModelPrice] = DEFAULT_PRICES,
         cache: ResponseCache | None = None,
         semantic: SemanticCacheConfig | None = None,
+        pii_masking: bool = False,
     ) -> None:
         """Wire the service.
 
@@ -105,6 +113,7 @@ class ChatService:
             prices: Price table used for cost attribution.
             cache: Response cache; None disables caching.
             semantic: Semantic lookup settings; None limits the cache to exact matches.
+            pii_masking: Mask PII in requests before they leave the gateway.
         """
         self._provider = provider
         self._clock = clock
@@ -112,6 +121,7 @@ class ChatService:
         self._prices = prices
         self._cache = cache
         self._semantic = semantic
+        self._pii_masking = pii_masking
 
     async def complete(
         self, request: ChatCompletionRequest, ctx: RequestContext, use_cache: bool = True
@@ -125,6 +135,32 @@ class ChatService:
 
         Returns:
             The status and body for the client, plus the usage record.
+        """
+        if not self._pii_masking:
+            return await self._complete(request, ctx, use_cache)
+        vault = PiiVault()
+        outcome = await self._complete(mask_request(request, vault), ctx, use_cache)
+        if not vault.entities:
+            return outcome
+        return outcome.model_copy(
+            update={
+                "body": unmask_body(outcome.body, vault),
+                "record": outcome.record.model_copy(update={"pii_entities": vault.entities}),
+            }
+        )
+
+    async def _complete(
+        self, request: ChatCompletionRequest, ctx: RequestContext, use_cache: bool
+    ) -> ChatOutcome:
+        """Serve an (already masked) request from the cache or the provider.
+
+        Args:
+            request: Request as the provider will see it.
+            ctx: Caller identity and attribution.
+            use_cache: Whether the cache may be read and written.
+
+        Returns:
+            The status and body, plus the usage record.
         """
         created_at = self._clock()
         started = self._timer()
@@ -268,6 +304,7 @@ class ChatService:
             tenant=ctx.tenant,
             feature=ctx.feature,
             prompt_version=ctx.prompt_version,
+            key_id=ctx.key_id,
             provider=reply.provider,
             model=request.model,
             status_code=reply.status_code,
@@ -312,6 +349,7 @@ class ChatService:
             tenant=ctx.tenant,
             feature=ctx.feature,
             prompt_version=ctx.prompt_version,
+            key_id=ctx.key_id,
             provider=CACHE_PROVIDER,
             model=request.model,
             status_code=200,

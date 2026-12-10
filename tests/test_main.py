@@ -14,7 +14,12 @@ from app.services.chat import ChatService
 
 
 def _settings(**overrides):
-    base = {"usage_ledger_enabled": False, "otel_enabled": False, "cache_enabled": False}
+    base = {
+        "usage_ledger_enabled": False,
+        "otel_enabled": False,
+        "cache_enabled": False,
+        "auth_enabled": False,
+    }
     return Settings(_env_file=None, **(base | overrides))
 
 
@@ -83,6 +88,12 @@ class FakeRedis:
 
     async def aclose(self):
         self.closed = True
+
+    def register_script(self, source):
+        async def script(keys, args):
+            return None
+
+        return script
 
 
 class FakeEmbedder:
@@ -211,3 +222,73 @@ async def test_resilience_metrics_are_wired_with_telemetry(monkeypatch):
     events = state.router._events
     assert isinstance(events, OtelResilienceMetrics)
     assert events._breaker_states() == {}
+
+
+async def test_governance_wiring_with_ledger_redis_and_telemetry(monkeypatch):
+    from app.infra.redis_ratelimit import RedisRateLimiter
+    from app.infra.spend import RedisSpendStore
+    from app.infra.telemetry import OtelAccessMetrics
+    from app.services.access import AccessService
+
+    def fake_telemetry(name, endpoint):
+        return create_telemetry(name, endpoint, InMemorySpanExporter(), InMemoryMetricReader())
+
+    FakeRedis.instances.clear()
+    monkeypatch.setattr(main, "Redis", FakeRedis)
+    monkeypatch.setattr(main, "create_telemetry", fake_telemetry)
+    settings = _settings(
+        auth_enabled=True,
+        usage_ledger_enabled=True,
+        otel_enabled=True,
+        default_rpm_limit=7,
+        key_cache_ttl_s=5,
+        pii_masking_enabled=True,
+    )
+
+    _, state = await _get(main.create_app(settings), "/health")
+
+    access = state.access_service
+    assert isinstance(access, AccessService)
+    assert isinstance(access._limiter, RedisRateLimiter)
+    assert isinstance(access._spend, RedisSpendStore)
+    assert isinstance(access._events, OtelAccessMetrics)
+    assert (access._default_rpm, access._cache_ttl_s) == (7, 5)
+    # Ledger first, so a spend counter rebuilt from it already has the request.
+    assert [type(s) for s in state.usage_sinks] == [
+        SqlUsageRepository,
+        RedisSpendStore,
+        OtelUsageMetrics,
+    ]
+    assert access._spend._ledger_total.__self__ is state.usage_sinks[0]
+    assert state.chat_service._pii_masking is True
+    assert len(FakeRedis.instances) == 1 and FakeRedis.instances[0].closed
+
+
+async def test_auth_without_redis_features_or_ledger(monkeypatch):
+    FakeRedis.instances.clear()
+    monkeypatch.setattr(main, "Redis", FakeRedis)
+    settings = _settings(auth_enabled=True, rate_limit_enabled=False, budget_enabled=False)
+
+    _, state = await _get(main.create_app(settings), "/health")
+
+    assert state.access_service._limiter is None
+    assert state.access_service._spend is None
+    assert state.usage_sinks == []
+    assert FakeRedis.instances == []
+
+
+async def test_budget_without_ledger_starts_counters_at_zero(monkeypatch):
+    monkeypatch.setattr(main, "Redis", FakeRedis)
+    settings = _settings(auth_enabled=True, rate_limit_enabled=False)
+
+    _, state = await _get(main.create_app(settings), "/health")
+
+    assert state.access_service._spend._ledger_total is None
+    assert state.usage_sinks == [state.access_service._spend]
+
+
+def test_no_access_service_without_engine():
+    assert main._create_access(_settings(auth_enabled=True), None, None, None, None) == (
+        None,
+        None,
+    )

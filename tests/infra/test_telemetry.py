@@ -176,3 +176,32 @@ def test_resilience_metrics_without_breaker_source_has_no_gauge():
     assert metrics._observe_breakers(None) == []
     assert reader.get_metrics_data() is None  # no instrument recorded, no gauge registered
     telemetry.shutdown()
+
+
+async def test_pii_entities_are_counted_without_values():
+    telemetry, _, reader = _telemetry()
+    metrics = OtelUsageMetrics(telemetry.meter())
+
+    await metrics.record(_record(Decimal("0"), pii_entities=3))
+    await metrics.record(_record(Decimal("0")))
+
+    [point] = _metrics(reader)["llmgw.pii.entities"]
+    assert point.value == 3
+    assert dict(point.attributes) == {"tenant": "team-a", "feature": "search"}
+
+
+def test_access_metrics_count_refusals_by_code_and_tenant():
+    from app.infra.telemetry import OtelAccessMetrics
+
+    telemetry, _, reader = _telemetry()
+    events = OtelAccessMetrics(telemetry.meter())
+
+    events.denied("invalid_api_key", None)
+    events.denied("rate_limit_exceeded", "team-a")
+    events.denied("rate_limit_exceeded", "team-a")
+
+    points = {
+        (p.attributes["code"], p.attributes["tenant"]): p.value
+        for p in _metrics(reader)["llmgw.access.denied"]
+    }
+    assert points == {("invalid_api_key", "unknown"): 1, ("rate_limit_exceeded", "team-a"): 2}

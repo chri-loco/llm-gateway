@@ -19,6 +19,7 @@ class RequestContext(BaseModel):
         tenant: Team or app the cost is attributed to.
         feature: Product feature inside the tenant.
         prompt_version: Version of the prompt template, if the client sends one.
+        key_id: Virtual key used, when authentication is on.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -27,6 +28,7 @@ class RequestContext(BaseModel):
     tenant: str = Field(min_length=1, max_length=128)
     feature: str = Field(min_length=1, max_length=128)
     prompt_version: str | None = Field(default=None, max_length=64)
+    key_id: int | None = None
 
 
 class UsageRecord(BaseModel):
@@ -56,6 +58,8 @@ class UsageRecord(BaseModel):
             None on cache hits.
         attempts: Provider calls made, retries and fallbacks included; 0 on cache hits.
         fallback: True if a fallback target answered.
+        key_id: Virtual key used, when authentication is on.
+        pii_entities: Distinct PII values masked in the request before it left the gateway.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -82,3 +86,5 @@ class UsageRecord(BaseModel):
     served_model: str | None = None
     attempts: int = Field(default=0, ge=0)
     fallback: bool = False
+    key_id: int | None = None
+    pii_entities: int = Field(default=0, ge=0)

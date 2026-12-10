@@ -23,3 +23,16 @@ async def test_create_engine_is_lazy_and_disposable():
 
     assert isinstance(engine, AsyncEngine)
     await engine.dispose()
+
+
+def test_governance_tables_store_only_key_hashes():
+    from app.domain.access import ApiKey
+    from app.infra.db import api_keys, tenants
+
+    assert set(ApiKey.model_fields) <= set(api_keys.columns.keys())
+    assert "key_hash" in api_keys.columns and api_keys.c.key_hash.unique
+    assert not {"key", "plaintext", "secret"} & set(api_keys.columns.keys())
+    assert {"name", "monthly_budget_usd"} <= set(tenants.columns.keys())
+    assert any(
+        [c.name for c in idx.columns] == ["tenant", "created_at"] for idx in usage_records.indexes
+    )

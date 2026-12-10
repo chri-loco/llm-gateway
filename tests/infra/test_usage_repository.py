@@ -12,11 +12,12 @@ from app.infra.db import create_engine, metadata, usage_records
 from app.infra.usage_repository import SqlUsageRepository
 
 
-def _record(request_id="r1"):
+def _record(request_id="r1", tenant="team-a", day=10, **extra):
+    extra = {"cost_usd": Decimal("0.0000242")} | extra
     return UsageRecord(
         request_id=request_id,
-        created_at=datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
-        tenant="team-a",
+        created_at=datetime(2026, 12, day, 12, 0, tzinfo=UTC),
+        tenant=tenant,
         feature="search",
         prompt_version="v3",
         provider="groq",
@@ -24,8 +25,8 @@ def _record(request_id="r1"):
         status_code=200,
         prompt_tokens=100,
         completion_tokens=20,
-        cost_usd=Decimal("0.0000242"),
         latency_ms=123.4,
+        **extra,
     )
 
 
@@ -59,6 +60,21 @@ async def test_duplicate_request_id_is_rejected(sqlite_engine):
         await repo.record(_record("dup"))
 
 
+async def test_tenant_spend_sums_answers_and_verifier_in_range(sqlite_engine):
+    repo = SqlUsageRepository(sqlite_engine)
+    await repo.record(_record("a", verifier_cost_usd=Decimal("0.001")))
+    await repo.record(_record("b", cost_usd=None))
+    await repo.record(_record("c", tenant="other"))
+    await repo.record(_record("d", day=1))
+    start = datetime(2026, 12, 5, tzinfo=UTC)
+    end = datetime(2027, 1, 1, tzinfo=UTC)
+
+    total = await repo.tenant_spend("team-a", start, end)
+
+    assert total == Decimal("0.0010242")
+    assert await repo.tenant_spend("nobody", start, end) == 0
+
+
 @pytest.mark.integration
 async def test_record_on_real_postgres():
     engine = create_engine(Settings().database_url)
@@ -71,7 +87,12 @@ async def test_record_on_real_postgres():
         async with engine.begin() as conn:
             result = await conn.execute(select(usage_records.c.cost_usd).where(same_id))
             cost = result.scalar_one()
+        start = datetime(2026, 12, 1, tzinfo=UTC)
+        end = datetime(2027, 1, 1, tzinfo=UTC)
+        spent = await SqlUsageRepository(engine).tenant_spend("team-a", start, end)
+        async with engine.begin() as conn:
             await conn.execute(delete(usage_records).where(same_id))
         assert cost == Decimal("0.0000242")
+        assert spent >= cost
     finally:
         await engine.dispose()

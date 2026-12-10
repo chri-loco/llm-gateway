@@ -56,6 +56,15 @@ class Settings(BaseSettings):
         breaker_probes: Trial requests let through while half-open.
         chaos_enabled: Wrap providers with the chaos injector (admin API can then break them).
         admin_token: Token for ``/admin`` endpoints (``X-LLMGW-Admin-Token``); empty disables them.
+        auth_enabled: Require a virtual key (``Authorization: Bearer llmgw_...``) on ``/v1``;
+            the tenant then comes from the key, not from ``X-LLMGW-Tenant``.
+        key_cache_ttl_s: Seconds a key lookup (and a revocation or budget change made on another
+            instance) may be served from the in-process cache.
+        rate_limit_enabled: Enforce each key's requests-per-minute limit (needs auth and Redis).
+        default_rpm_limit: Requests per minute of keys created without their own limit.
+        budget_enabled: Refuse requests of tenants over their monthly budget (needs auth and
+            Redis; the ledger rebuilds the counters).
+        pii_masking_enabled: Mask emails, IBANs, cards, phones and IPs before calling providers.
         otel_enabled: Export traces and metrics over OTLP.
         otel_endpoint: OTLP/HTTP collector root.
         otel_service_name: ``service.name`` resource attribute.
@@ -120,6 +129,13 @@ class Settings(BaseSettings):
     chaos_enabled: bool = False
     admin_token: SecretStr = SecretStr("")
 
+    auth_enabled: bool = True
+    key_cache_ttl_s: float = Field(default=30.0, ge=0)
+    rate_limit_enabled: bool = True
+    default_rpm_limit: int = Field(default=60, ge=1)
+    budget_enabled: bool = True
+    pii_masking_enabled: bool = False
+
     otel_enabled: bool = False
     otel_endpoint: str = "http://127.0.0.1:4318"
     otel_service_name: str = "llm-gateway"
@@ -159,6 +175,25 @@ class Settings(BaseSettings):
         return names
 
     @property
+    def needs_database(self) -> bool:
+        """Whether Postgres is used: for the usage ledger or for virtual keys.
+
+        Returns:
+            True if the ledger or authentication is enabled.
+        """
+        return self.usage_ledger_enabled or self.auth_enabled
+
+    @property
+    def needs_redis(self) -> bool:
+        """Whether Redis is used: cache, rate limits or budget counters.
+
+        Returns:
+            True if any Redis-backed feature is enabled.
+        """
+        governance = self.auth_enabled and (self.rate_limit_enabled or self.budget_enabled)
+        return self.cache_enabled or governance
+
+    @property
     def retry_policy(self) -> RetryPolicy:
         """Retry settings as a domain policy.
 
@@ -174,7 +209,7 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        """SQLAlchemy URL of the usage ledger, built from the Postgres settings.
+        """SQLAlchemy URL of the database, built from the Postgres settings.
 
         Returns:
             An ``postgresql+asyncpg://`` URL with user and password URL-encoded.

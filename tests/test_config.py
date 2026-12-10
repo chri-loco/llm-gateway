@@ -132,3 +132,28 @@ def test_invalid_routing_config_is_rejected(clean_env, env):
 
     with pytest.raises(ValueError):
         Settings(_env_file=None)
+
+
+def test_governance_defaults_and_derived_needs(clean_env):
+    s = Settings(_env_file=None)
+
+    assert (s.auth_enabled, s.rate_limit_enabled, s.budget_enabled) == (True, True, True)
+    assert (s.default_rpm_limit, s.key_cache_ttl_s, s.pii_masking_enabled) == (60, 30.0, False)
+    assert s.needs_database and s.needs_redis
+
+    off = Settings(
+        _env_file=None,
+        auth_enabled=False,
+        usage_ledger_enabled=False,
+        cache_enabled=False,
+    )
+    assert not off.needs_database and not off.needs_redis
+
+    auth_only = Settings(
+        _env_file=None,
+        cache_enabled=False,
+        usage_ledger_enabled=False,
+        rate_limit_enabled=False,
+        budget_enabled=False,
+    )
+    assert auth_only.needs_database and not auth_only.needs_redis
