@@ -5,6 +5,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from app.domain.cache import CacheHit, SemanticEntry, Verification
 from app.domain.chat import ChatCompletionRequest, ProviderReply
+from app.domain.resilience import Target
 from app.domain.usage import UsageRecord
 
 
@@ -108,5 +109,28 @@ class UsageSink(Protocol):
 
         Args:
             record: The record to store.
+        """
+        ...
+
+
+@runtime_checkable
+class ResilienceEvents(Protocol):
+    """Receives what the router does, for metrics; must be fast and never raise."""
+
+    def attempt(self, target: Target, status_code: int) -> None:
+        """One provider call finished.
+
+        Args:
+            target: Provider and model called.
+            status_code: Status of the reply.
+        """
+        ...
+
+    def fallback(self, source: Target, destination: Target) -> None:
+        """The router gave up on ``source`` and moves on to ``destination``.
+
+        Args:
+            source: Target that failed or was skipped.
+            destination: Next target.
         """
         ...

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.domain.chat import ChatCompletionRequest
-from app.infra.providers.openai_compatible import OpenAICompatibleProvider
+from app.infra.providers.openai_compatible import OpenAICompatibleProvider, parse_retry_after
 
 REQUEST = ChatCompletionRequest.model_validate(
     {"model": "m", "messages": [{"role": "user", "content": "hi"}], "top_p": 0.1}
@@ -101,3 +101,30 @@ async def test_json_that_is_not_an_object_becomes_error():
     reply = await _provider(handler).complete(REQUEST)
 
     assert reply.status_code == 502
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({}, None),
+        ({"Retry-After": "2.5"}, 2.5),
+        ({"retry-after": "0"}, 0.0),
+        ({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, None),
+        ({"Retry-After": "-3"}, None),
+        ({"Retry-After": "nan"}, None),
+    ],
+)
+def test_parse_retry_after(headers, expected):
+    assert parse_retry_after(httpx.Headers(headers)) == expected
+
+
+async def test_rate_limit_reply_carries_retry_after():
+    def handler(request):
+        return httpx.Response(
+            429, json={"error": {"message": "slow down"}}, headers={"retry-after": "7"}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        reply = await OpenAICompatibleProvider("groq", "http://p", "k", client).complete(REQUEST)
+
+    assert (reply.status_code, reply.retry_after_s) == (429, 7.0)

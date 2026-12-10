@@ -36,6 +36,27 @@ def cache_headers(record: UsageRecord) -> dict[str, str]:
     return headers
 
 
+def routing_headers(record: UsageRecord) -> dict[str, str]:
+    """Describe which target answered, for the client (nothing on cache hits).
+
+    Args:
+        record: Usage record of the request.
+
+    Returns:
+        ``X-LLMGW-Served-By`` (``provider:model``), ``X-LLMGW-Attempts`` and, after a fallback,
+        ``X-LLMGW-Fallback: true``; empty when no provider was called.
+    """
+    if record.attempts == 0 or record.served_model is None:
+        return {}
+    headers = {
+        "X-LLMGW-Served-By": f"{record.provider}:{record.served_model}",
+        "X-LLMGW-Attempts": str(record.attempts),
+    }
+    if record.fallback:
+        headers["X-LLMGW-Fallback"] = "true"
+    return headers
+
+
 @router.post("/v1/chat/completions", tags=["openai"])
 async def chat_completions(
     request: ChatCompletionRequest,
@@ -64,7 +85,7 @@ async def chat_completions(
         x_llmgw_cache: ``bypass`` to neither read nor write the cache.
 
     Returns:
-        The status and body, with ``X-Request-ID`` and ``X-LLMGW-Cache`` headers.
+        The status and body, with ``X-Request-ID``, ``X-LLMGW-Cache`` and routing headers.
     """
     request_id = uuid.uuid4().hex
     headers = {"X-Request-ID": request_id}
@@ -84,7 +105,7 @@ async def chat_completions(
     )
     outcome = await service.complete(request, ctx, use_cache=x_llmgw_cache is None)
     record = outcome.record
-    headers |= cache_headers(record)
+    headers |= cache_headers(record) | routing_headers(record)
 
     span = trace.get_current_span()
     span.set_attribute("llmgw.request_id", record.request_id)
@@ -96,6 +117,10 @@ async def chat_completions(
     span.set_attribute("llmgw.tokens.completion", record.completion_tokens)
     if record.cost_usd is not None:
         span.set_attribute("llmgw.cost_usd", float(record.cost_usd))
+    span.set_attribute("llmgw.attempts", record.attempts)
+    span.set_attribute("llmgw.fallback", record.fallback)
+    if record.served_model is not None:
+        span.set_attribute("llmgw.served_model", record.served_model)
     span.set_attribute("llmgw.cache.status", record.cache_status)
     if record.cache_kind is not None:
         span.set_attribute("llmgw.cache.kind", record.cache_kind)

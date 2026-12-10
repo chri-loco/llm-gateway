@@ -2,6 +2,7 @@
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     DateTime,
     Float,
@@ -11,6 +12,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Table,
+    false,
 )
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -40,6 +42,9 @@ usage_records = Table(
     Column("cost_saved_usd", Numeric(18, 10)),
     Column("verifier_tokens", Integer, nullable=False, server_default="0"),
     Column("verifier_cost_usd", Numeric(18, 10)),
+    Column("served_model", String(128)),
+    Column("attempts", SmallInteger, nullable=False, server_default="0"),
+    Column("fallback", Boolean, nullable=False, server_default=false()),
 )
 
 

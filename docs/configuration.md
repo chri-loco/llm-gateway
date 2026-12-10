@@ -32,6 +32,19 @@ Precedence: real environment variable > `.env` > default.
 | `LLMGW_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | fastembed model, run locally on CPU |
 | `LLMGW_EMBEDDING_DIMENSIONS` | `384` | Vector length of that model; fixed in the Redis index schema |
 | `LLMGW_EMBEDDING_CACHE_DIR` | `.cache/fastembed` | Where model weights are downloaded (gitignored) |
+| `LLMGW_SECONDARY_PROVIDER_NAME` | empty | Optional second OpenAI-compatible provider (no `:`); see [features/resilience.md](features/resilience.md) |
+| `LLMGW_SECONDARY_PROVIDER_BASE_URL` | empty | Its API root; required with a name |
+| `LLMGW_SECONDARY_PROVIDER_API_KEY` | none | Its bearer token; secret |
+| `LLMGW_FALLBACK_MODELS` | `{"openai/gpt-oss-120b": ["groq:openai/gpt-oss-20b"]}` | JSON: requested model → ordered `provider:model` fallbacks; unknown providers fail at startup |
+| `LLMGW_RETRY_MAX_ATTEMPTS` | `3` | Calls per target, first included (1-10) |
+| `LLMGW_RETRY_BASE_DELAY_S` | `0.5` | Backoff cap of the first retry; doubles each retry, full jitter |
+| `LLMGW_RETRY_MAX_DELAY_S` | `8` | Longest single wait; a longer `Retry-After` triggers an immediate fallback |
+| `LLMGW_RETRY_BUDGET_S` | `20` | No retry starts after this long since the request began |
+| `LLMGW_BREAKER_FAILURE_THRESHOLD` | `5` | Consecutive retryable failures that open a target's circuit |
+| `LLMGW_BREAKER_COOLDOWN_S` | `30` | Seconds open before half-open probing |
+| `LLMGW_BREAKER_PROBES` | `2` | Concurrent trial requests while half-open |
+| `LLMGW_ADMIN_TOKEN` | empty (`make env` generates one) | Secret for `/admin` (`X-LLMGW-Admin-Token`); empty → admin API answers 404 |
+| `LLMGW_CHAOS_ENABLED` | `false` (`.env.example`: `true`) | Wrap providers with the chaos injector; never in production |
 | `LLMGW_OTEL_ENABLED` | `false` (`.env.example`: `true`) | Export traces and metrics over OTLP/HTTP |
 | `LLMGW_OTEL_ENDPOINT` | `http://127.0.0.1:4318` | OTLP/HTTP collector root |
 | `LLMGW_OTEL_SERVICE_NAME` | `llm-gateway` | `service.name` of traces and metrics |
@@ -52,6 +65,9 @@ variables `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and URL-encodes th
 | `REDIS_PASSWORD` | yes | Redis `requirepass`; compose refuses to start without it |
 | `POSTGRES_USER` | no (`llmgw`) | Postgres user |
 | `POSTGRES_DB` | no (`llmgw`) | Postgres database |
+
+`docker-compose.yml` also mounts `observability/grafana/` (dashboard JSON and its provisioning file)
+into the `observability` container, read-only.
 
 Required secrets use `${VAR:?message}`, so a missing value fails fast with a pointer to `.env.example`.
 

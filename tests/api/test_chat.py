@@ -223,24 +223,24 @@ async def test_miss_is_labelled_and_stored(make_client):
     assert cache.stored == 1
 
 
-def _record(**cache):
+def _record(**overrides):
     from app.domain.usage import UsageRecord
 
-    return UsageRecord(
-        request_id="r",
-        created_at=datetime(2026, 12, 10, tzinfo=UTC),
-        tenant="t",
-        feature="f",
-        prompt_version=None,
-        provider="cache",
-        model="m",
-        status_code=200,
-        prompt_tokens=0,
-        completion_tokens=0,
-        cost_usd=Decimal(0),
-        latency_ms=1.0,
-        **cache,
-    )
+    data = {
+        "request_id": "r",
+        "created_at": datetime(2026, 12, 10, tzinfo=UTC),
+        "tenant": "t",
+        "feature": "f",
+        "prompt_version": None,
+        "provider": "cache",
+        "model": "m",
+        "status_code": 200,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "cost_usd": Decimal(0),
+        "latency_ms": 1.0,
+    }
+    return UsageRecord(**(data | overrides))
 
 
 def test_cache_headers_for_semantic_hits_include_similarity():
@@ -291,3 +291,28 @@ async def test_verifier_tokens_reach_the_record(make_client):
     assert resp.headers["x-llmgw-cache"] == "hit-semantic"
     assert resp.headers["x-llmgw-cache-similarity"] == "0.9300"
     assert sink.records[0].verifier_tokens == 8
+
+
+def test_routing_headers():
+    from app.api.chat import routing_headers
+
+    assert routing_headers(_record()) == {}
+    direct = _record(provider="groq", served_model="m", attempts=2)
+    assert routing_headers(direct) == {"X-LLMGW-Served-By": "groq:m", "X-LLMGW-Attempts": "2"}
+    fell_back = _record(provider="groq", served_model="small", attempts=4, fallback=True)
+    assert routing_headers(fell_back)["X-LLMGW-Fallback"] == "true"
+
+
+async def test_fallback_is_visible_to_the_client(make_client):
+    reply = ProviderReply(
+        provider="fake", status_code=200, body={}, served_model="small", attempts=3, fallback=True
+    )
+    client, _, sink = make_client(reply)
+
+    async with client:
+        resp = await client.post("/v1/chat/completions", json=BODY)
+
+    assert resp.headers["x-llmgw-served-by"] == "fake:small"
+    assert resp.headers["x-llmgw-attempts"] == "3"
+    assert resp.headers["x-llmgw-fallback"] == "true"
+    assert sink.records[0].fallback is True

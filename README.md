@@ -23,7 +23,7 @@ Apps change only their `base_url`.
 | Cost saved vs. direct calls to the large model | — | _TBD_ |
 | Proxy latency overhead (p50 / p95) | < 10 ms | _TBD_ |
 | Max throughput (req/s, Locust) | — | _TBD_ |
-| Availability during simulated provider outage | > 99% | _TBD_ |
+| Availability during simulated provider outage | > 99% | **100%** (30/30) with the primary model failing 50% of calls; p95 746 ms ([details](docs/features/resilience.md#measured-2026-12-10-groq-free-tier-chaos-on-gpt-oss-120b)) |
 
 Demo video (90 s): _coming soon_. It shows the chaos endpoint taking a provider down and the fallback happening live in Grafana.
 
@@ -72,13 +72,17 @@ model, call the provider with retry, fallback and circuit breaker, then record u
   candidates (local CPU embeddings) are confirmed by a small LLM before being served:
   embedding similarity alone served the wrong answer at every threshold tested. `X-LLMGW-Cache`
   tells the client `hit-exact`, `hit-semantic`, `miss` or `bypass`.
-- **Resilience**: retries only on retryable errors (429, 5xx, timeouts) with exponential backoff and jitter;
-  automatic fallback across providers (e.g. Azure 429 → Anthropic).
-- **Circuit breaker** per provider (closed → open → half-open), probing with a few test requests.
+- **Resilience**: retries only on retryable errors (429, 5xx, timeouts) with exponential backoff, full
+  jitter and `Retry-After`; automatic fallback across models and providers (default: Groq
+  `gpt-oss-120b` → `gpt-oss-20b`; any OpenAI-compatible provider can be added as secondary).
+  `X-LLMGW-Served-By`, `X-LLMGW-Attempts` and `X-LLMGW-Fallback` tell the client what happened.
+- **Circuit breaker** per provider and model (closed → open → half-open), probing with a few test requests.
 - **Rate limit and budget** per virtual key / tenant; cost attributed per tenant and feature via request metadata.
 - **Model cascade**: rules and a small model (Ollama) handle simple requests; the large model only sees ambiguous ones.
-- **Chaos endpoint** to simulate a provider outage during demos.
-- **Observability**: OpenTelemetry traces and metrics, Grafana dashboard for cost, p95 latency, cache hit rate.
+- **Chaos endpoint** (`/admin/chaos`, token-protected) to take a provider or model down, rate-limit it,
+  slow it or make it flaky, live during demos.
+- **Observability**: OpenTelemetry traces and metrics; a provisioned Grafana dashboard for traffic, p95
+  latency, cache hit rate and savings, cost per tenant, retries, fallbacks and breaker states.
 - **Centralised provider keys**, optional PII masking.
 
 ## Quickstart
@@ -177,6 +181,11 @@ tests/           # 1:1 mirror of app/
 | Cache failures degrade to a provider call | A miss is always safe; a cache outage must not become a gateway outage | Silent loss of savings, visible only in logs and hit-rate metrics |
 | Postgres usage ledger next to Prometheus | Exact per-request cost attribution and auditing; Prometheus only keeps aggregates | One more write per request (done off the hot path) |
 | Retry only on retryable errors | Retrying a 400 wastes tokens and latency | Must classify errors per provider |
+| Full-jitter backoff, `Retry-After` honoured up to 8 s, 20 s retry budget | Spreads retries; a long `Retry-After` (daily quota spent) means fall back now, not hold the client | A provider that would recover in 10 s is abandoned for the fallback |
+| Circuit breaker per `provider:model`, in memory | Quotas and outages are often per model (Groq free tier); no shared state to operate | Each gateway instance learns about an outage on its own |
+| Default fallback on the same provider (`gpt-oss-120b` → `gpt-oss-20b`) | Works with one free account; a second provider is one config block away | Does not survive a whole-provider outage until a secondary provider is configured |
+| Fallback answers are never cached | They come from a weaker model; caching would serve them for the whole TTL after recovery | Repeated requests during an outage keep paying for the fallback |
+| Chaos injected inside the gateway, behind an admin token | Failures look exactly like real ones to retries, breakers, metrics and ledger | Simulates provider behaviour, not network partitions |
 | `grafana/otel-lgtm` all-in-one container for local observability | One service instead of four (collector, Prometheus, Tempo, Grafana), pre-wired | Dev only: production would run the components separately |
 | Python first, Rust hot path only if profiling demands it | Ship fast, optimise what is measured | Python overhead must be measured against the < 10 ms target |
 
@@ -192,7 +201,7 @@ tests/           # 1:1 mirror of app/
 - [x] M0: Scaffolding: uv project, layered layout, lint/types/tests, compose infra, CI
 - [x] M1: `/v1/chat/completions` pass-through to one provider, usage ledger, OTel
 - [x] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
-- [ ] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
+- [x] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
 - [ ] M4: Virtual keys, rate limit, budgets, PII masking
 - [ ] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
   The small tier is any OpenAI-compatible endpoint: e.g. Groq `gpt-oss-20b` → `gpt-oss-120b`

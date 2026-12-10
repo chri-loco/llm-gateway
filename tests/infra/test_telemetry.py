@@ -137,3 +137,42 @@ async def test_instrumented_client_produces_client_span():
         for s in spans.get_finished_spans()
     )
     telemetry.shutdown()
+
+
+async def test_resilience_metrics_count_attempts_fallbacks_and_breakers():
+    from app.domain.resilience import BreakerState, Target
+    from app.infra.telemetry import OtelResilienceMetrics
+
+    telemetry, _, reader = _telemetry()
+    states = {"groq:big": BreakerState.OPEN, "groq:small": BreakerState.CLOSED}
+    metrics = OtelResilienceMetrics(telemetry.meter(), lambda: states)
+    big, small = Target(provider="groq", model="big"), Target(provider="groq", model="small")
+
+    metrics.attempt(big, 503)
+    metrics.attempt(big, 400)
+    metrics.attempt(small, 200)
+    metrics.fallback(big, small)
+
+    points = _metrics(reader)
+    outcomes = {p.attributes["outcome"]: p.value for p in points["llmgw.provider.attempts"]}
+    assert outcomes == {"retryable": 1, "client_error": 1, "ok": 1}
+    [fb] = points["llmgw.fallbacks"]
+    assert (fb.attributes["source"], fb.attributes["destination"], fb.value) == (
+        "groq:big",
+        "groq:small",
+        1,
+    )
+    gauge = {p.attributes["target"]: p.value for p in points["llmgw.breaker.state"]}
+    assert gauge == {"groq:big": 2, "groq:small": 0}
+    telemetry.shutdown()
+
+
+def test_resilience_metrics_without_breaker_source_has_no_gauge():
+    from app.infra.telemetry import OtelResilienceMetrics
+
+    telemetry, _, reader = _telemetry()
+    metrics = OtelResilienceMetrics(telemetry.meter())
+
+    assert metrics._observe_breakers(None) == []
+    assert reader.get_metrics_data() is None  # no instrument recorded, no gauge registered
+    telemetry.shutdown()

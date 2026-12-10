@@ -10,18 +10,27 @@ import httpx
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from app.api import chat
+from app.api import admin, chat
 from app.api.errors import register_error_handlers
 from app.config import Settings, get_settings
-from app.domain.ports import ChatProvider, ResponseCache, UsageSink
+from app.domain.chaos import ChaosControl
+from app.domain.ports import ChatProvider, ResilienceEvents, ResponseCache, UsageSink
+from app.domain.resilience import CircuitBreaker
+from app.infra.chaos import ChaosProvider
 from app.infra.db import create_engine
 from app.infra.embeddings import FastEmbedEmbedder
 from app.infra.llm_verifier import LlmHitVerifier
 from app.infra.providers.openai_compatible import OpenAICompatibleProvider
 from app.infra.redis_cache import RedisResponseCache
-from app.infra.telemetry import OtelUsageMetrics, Telemetry, create_telemetry
+from app.infra.telemetry import (
+    OtelResilienceMetrics,
+    OtelUsageMetrics,
+    Telemetry,
+    create_telemetry,
+)
 from app.infra.usage_repository import SqlUsageRepository
 from app.services.chat import ChatService, SemanticCacheConfig
+from app.services.router import ProviderRouter
 
 APP_VERSION = version("llm-gateway")
 
@@ -84,6 +93,37 @@ async def _create_cache(
     return cache, semantic
 
 
+def _create_providers(
+    cfg: Settings, client: httpx.AsyncClient, chaos: ChaosControl | None
+) -> dict[str, ChatProvider]:
+    """Build the configured providers, wrapped by the chaos injector when it is enabled.
+
+    Args:
+        cfg: Application settings.
+        client: Shared HTTP client.
+        chaos: Chaos settings, or None when chaos is disabled.
+
+    Returns:
+        Provider name → provider.
+    """
+    keys = {
+        cfg.provider_name: (cfg.provider_base_url, cfg.provider_api_key),
+    }
+    if cfg.secondary_provider_name:
+        keys[cfg.secondary_provider_name] = (
+            cfg.secondary_provider_base_url,
+            cfg.secondary_provider_api_key,
+        )
+    providers: dict[str, ChatProvider] = {}
+    for name, (base_url, secret) in keys.items():
+        api_key = secret.get_secret_value() if secret else None
+        provider: ChatProvider = OpenAICompatibleProvider(name, base_url, api_key, client)
+        if chaos is not None:
+            provider = ChaosProvider(provider, chaos)
+        providers[name] = provider
+    return providers
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the FastAPI application and register its routes.
 
@@ -109,7 +149,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Yields:
             Control to the server while the app is running.
         """
-        api_key = cfg.provider_api_key.get_secret_value() if cfg.provider_api_key else None
         engine = create_engine(cfg.database_url) if cfg.usage_ledger_enabled else None
         async with (
             AsyncExitStack() as stack,
@@ -118,16 +157,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             sinks: list[UsageSink] = []
             if engine is not None:
                 sinks.append(SqlUsageRepository(engine))
+            events: ResilienceEvents | None = None
             if telemetry is not None:
                 telemetry.instrument_client(client)
                 sinks.append(OtelUsageMetrics(telemetry.meter()))
-            provider = OpenAICompatibleProvider(
-                cfg.provider_name, cfg.provider_base_url, api_key, client
+                events = OtelResilienceMetrics(telemetry.meter(), lambda: router.breaker_states())
+            chaos = ChaosControl(cfg.provider_names) if cfg.chaos_enabled else None
+            providers = _create_providers(cfg, client, chaos)
+            router = ProviderRouter(
+                providers,
+                primary=cfg.provider_name,
+                fallbacks=cfg.fallback_models,
+                policy=cfg.retry_policy,
+                breaker_factory=lambda: CircuitBreaker(
+                    cfg.breaker_failure_threshold, cfg.breaker_cooldown_s, cfg.breaker_probes
+                ),
+                events=events,
             )
-            cache, semantic = await _create_cache(cfg, stack, provider)
+            # The verifier calls the primary provider directly: it must fail fast, not retry.
+            cache, semantic = await _create_cache(cfg, stack, providers[cfg.provider_name])
             application.state.chat_service = ChatService(
-                provider, clock=_utc_now, cache=cache, semantic=semantic
+                router, clock=_utc_now, cache=cache, semantic=semantic
             )
+            application.state.router = router
+            application.state.chaos = chaos
+            application.state.admin_token = cfg.admin_token
             application.state.response_cache = cache
             application.state.semantic_cache = semantic
             application.state.usage_sinks = sinks
@@ -142,6 +196,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(title="llm-gateway", version=APP_VERSION, lifespan=lifespan)
     register_error_handlers(application)
     application.include_router(chat.router)
+    application.include_router(admin.router)
 
     @application.get("/health", tags=["ops"])
     async def health() -> dict[str, str]:

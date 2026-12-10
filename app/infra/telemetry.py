@@ -4,6 +4,7 @@ Providers are created per app and passed explicitly to the instrumentations inst
 installed globally, so tests and multiple app instances never leak telemetry into each other.
 """
 
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import version
 
@@ -13,13 +14,14 @@ from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExp
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
-from opentelemetry.metrics import Meter
+from opentelemetry.metrics import CallbackOptions, Meter, Observation
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import MetricReader, PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 
+from app.domain.resilience import BreakerState, Target, is_retryable
 from app.domain.usage import UsageRecord
 
 
@@ -155,6 +157,7 @@ class OtelUsageMetrics:
             "status_code": record.status_code,
             "cache_status": record.cache_status,
             "cache_kind": record.cache_kind or "none",
+            "fallback": str(record.fallback).lower(),
         }
         self._requests.add(1, attrs)
         self._tokens.add(record.prompt_tokens, attrs | {"type": "prompt"})
@@ -168,3 +171,86 @@ class OtelUsageMetrics:
             self._cost_saved.add(float(record.cost_saved_usd), attrs)
         if record.verifier_cost_usd is not None:
             self._verifier_cost.add(float(record.verifier_cost_usd), attrs)
+
+
+BREAKER_LEVEL = {BreakerState.CLOSED: 0, BreakerState.HALF_OPEN: 1, BreakerState.OPEN: 2}
+
+
+class OtelResilienceMetrics:
+    """``ResilienceEvents`` sink, plus a gauge of every circuit breaker.
+
+    Metrics (Prometheus names): ``llmgw_provider_attempts_total`` (``outcome`` = ok, retryable,
+    client_error), ``llmgw_fallbacks_total`` (``source`` → ``destination``) and
+    ``llmgw_breaker_state`` (0 closed, 1 half-open, 2 open, per ``target``).
+    """
+
+    def __init__(
+        self,
+        meter: Meter,
+        breaker_states: Callable[[], Mapping[str, BreakerState]] | None = None,
+    ) -> None:
+        """Create the instruments.
+
+        Args:
+            meter: Meter from ``Telemetry.meter()``.
+            breaker_states: Returns ``provider:model`` → state, read at every export.
+        """
+        self._attempts = meter.create_counter(
+            "llmgw.provider.attempts", unit="{call}", description="Provider calls, retries included"
+        )
+        self._fallbacks = meter.create_counter(
+            "llmgw.fallbacks", unit="{fallback}", description="Moves to a fallback target"
+        )
+        self._breaker_states = breaker_states
+        if breaker_states is not None:
+            meter.create_observable_gauge(
+                "llmgw.breaker.state",
+                callbacks=[self._observe_breakers],
+                description="Circuit breaker state: 0 closed, 1 half-open, 2 open",
+            )
+
+    def attempt(self, target: Target, status_code: int) -> None:
+        """Count one provider call.
+
+        Args:
+            target: Provider and model called.
+            status_code: Reply status.
+        """
+        if 200 <= status_code < 300:
+            outcome = "ok"
+        elif is_retryable(status_code):
+            outcome = "retryable"
+        else:
+            outcome = "client_error"
+        attrs: dict[str, str | int] = {
+            "provider": target.provider,
+            "model": target.model,
+            "status_code": status_code,
+            "outcome": outcome,
+        }
+        self._attempts.add(1, attrs)
+
+    def fallback(self, source: Target, destination: Target) -> None:
+        """Count a move to a fallback target.
+
+        Args:
+            source: Target given up.
+            destination: Next target.
+        """
+        self._fallbacks.add(1, {"source": source.key, "destination": destination.key})
+
+    def _observe_breakers(self, options: CallbackOptions) -> Iterable[Observation]:
+        """Report every breaker's state at export time.
+
+        Args:
+            options: Callback options from the SDK (unused).
+
+        Returns:
+            One observation per breaker.
+        """
+        states = self._breaker_states() if self._breaker_states is not None else {}
+        return [
+            # The value encodes the state; a state label would leave stale series behind.
+            Observation(BREAKER_LEVEL[state], {"target": key})
+            for key, state in states.items()
+        ]

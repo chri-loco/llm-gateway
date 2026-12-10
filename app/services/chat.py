@@ -139,7 +139,8 @@ class ChatService:
             )
 
         reply = await self._provider.complete(request)
-        if is_storable(reply.status_code, reply.body):
+        # A fallback answer comes from a different (usually weaker) model: serve it, never cache it.
+        if is_storable(reply.status_code, reply.body) and not reply.fallback:
             await self._store(self._cache, lookup, reply.body)
         return self._provider_outcome(
             request, ctx, created_at, started, reply, "miss", lookup.verification
@@ -272,9 +273,12 @@ class ChatService:
             status_code=reply.status_code,
             prompt_tokens=reply.usage.prompt_tokens,
             completion_tokens=reply.usage.completion_tokens,
-            cost_usd=cost_usd(request.model, reply.usage, self._prices),
+            cost_usd=cost_usd(reply.served_model or request.model, reply.usage, self._prices),
             latency_ms=self._elapsed_ms(started),
             cache_status=cache_status,
+            served_model=reply.served_model or request.model,
+            attempts=reply.attempts,
+            fallback=reply.fallback,
             **self._verifier_fields(verification),
         )
         return ChatOutcome(status_code=reply.status_code, body=reply.body, record=record)
