@@ -112,7 +112,8 @@ class OtelUsageMetrics:
     ``llmgw_provider_latency_milliseconds`` (histogram; on cache hits, the lookup time),
     ``llmgw_cache_tokens_saved_total`` and ``llmgw_cache_cost_saved_USD_total`` (cache hits),
     ``llmgw_cache_verifier_cost_USD_total`` (semantic-candidate checks),
-    ``llmgw_pii_entities_total`` (values masked before the provider call).
+    ``llmgw_pii_entities_total`` (values masked before the provider call),
+    ``llmgw_cascade_escalation_cost_USD_total`` (rejected small-tier answers).
     Attributes never include prompts or keys.
     """
 
@@ -143,6 +144,11 @@ class OtelUsageMetrics:
         self._latency = meter.create_histogram(
             "llmgw.provider.latency", unit="ms", description="Time waiting for the provider"
         )
+        self._escalation_cost = meter.create_counter(
+            "llmgw.cascade.escalation_cost",
+            unit="USD",
+            description="Cost of small-tier answers rejected by the cascade gate",
+        )
         self._pii = meter.create_counter(
             "llmgw.pii.entities", unit="{entity}", description="PII values masked in requests"
         )
@@ -162,6 +168,7 @@ class OtelUsageMetrics:
             "cache_status": record.cache_status,
             "cache_kind": record.cache_kind or "none",
             "fallback": str(record.fallback).lower(),
+            "cascade_tier": record.cascade_tier or "none",
         }
         self._requests.add(1, attrs)
         self._tokens.add(record.prompt_tokens, attrs | {"type": "prompt"})
@@ -175,6 +182,10 @@ class OtelUsageMetrics:
             self._cost_saved.add(float(record.cost_saved_usd), attrs)
         if record.verifier_cost_usd is not None:
             self._verifier_cost.add(float(record.verifier_cost_usd), attrs)
+        if record.escalation_cost_usd is not None:
+            self._escalation_cost.add(
+                float(record.escalation_cost_usd), attrs | {"reason": record.cascade_reason or ""}
+            )
         if record.pii_entities:
             self._pii.add(record.pii_entities, {"tenant": record.tenant, "feature": record.feature})
 

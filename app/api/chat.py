@@ -58,6 +58,21 @@ def routing_headers(record: UsageRecord) -> dict[str, str]:
     return headers
 
 
+def cascade_headers(record: UsageRecord) -> dict[str, str]:
+    """Describe what the model cascade did, for the client (nothing when it did not run).
+
+    Args:
+        record: Usage record of the request.
+
+    Returns:
+        ``X-LLMGW-Cascade`` (``small``, ``large`` or ``escalated``) and ``X-LLMGW-Cascade-Reason``.
+    """
+    if record.cascade_tier is None:
+        return {}
+    tier = "escalated" if record.escalated else record.cascade_tier
+    return {"X-LLMGW-Cascade": tier, "X-LLMGW-Cascade-Reason": record.cascade_reason or ""}
+
+
 @router.post("/v1/chat/completions", tags=["openai"])
 async def chat_completions(
     request: ChatCompletionRequest,
@@ -89,8 +104,8 @@ async def chat_completions(
         x_llmgw_cache: ``bypass`` to neither read nor write the cache.
 
     Returns:
-        The status and body, with ``X-Request-ID``, ``X-LLMGW-Cache``, routing and rate-limit
-        headers.
+        The status and body, with ``X-Request-ID``, ``X-LLMGW-Cache``, routing, cascade and
+        rate-limit headers.
     """
     request_id = uuid.uuid4().hex
     headers = {"X-Request-ID": request_id}
@@ -113,7 +128,7 @@ async def chat_completions(
     )
     outcome = await service.complete(request, ctx, use_cache=x_llmgw_cache is None)
     record = outcome.record
-    headers |= cache_headers(record) | routing_headers(record)
+    headers |= cache_headers(record) | routing_headers(record) | cascade_headers(record)
 
     span = trace.get_current_span()
     span.set_attribute("llmgw.request_id", record.request_id)
@@ -140,6 +155,10 @@ async def chat_completions(
     if record.key_id is not None:
         span.set_attribute("llmgw.key_id", record.key_id)
     span.set_attribute("llmgw.pii.entities", record.pii_entities)
+    if record.cascade_tier is not None:
+        span.set_attribute("llmgw.cascade.tier", record.cascade_tier)
+        span.set_attribute("llmgw.cascade.reason", record.cascade_reason or "")
+        span.set_attribute("llmgw.cascade.escalated", record.escalated)
 
     background.add_task(record_usage, sinks, record)
     return JSONResponse(outcome.body, status_code=outcome.status_code, headers=headers)

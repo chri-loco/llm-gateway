@@ -65,6 +65,11 @@ class Settings(BaseSettings):
         budget_enabled: Refuse requests of tenants over their monthly budget (needs auth and
             Redis; the ledger rebuilds the counters).
         pii_masking_enabled: Mask emails, IBANs, cards, phones and IPs before calling providers.
+        cascade_enabled: Serve the alias model through the model cascade.
+        cascade_alias: Model name clients send to use the cascade.
+        cascade_small_target: ``provider:model`` of the cheap tier.
+        cascade_large_target: ``provider:model`` of the strong tier.
+        cascade_max_small_chars: Longer request texts go straight to the large tier.
         otel_enabled: Export traces and metrics over OTLP.
         otel_endpoint: OTLP/HTTP collector root.
         otel_service_name: ``service.name`` resource attribute.
@@ -136,13 +141,19 @@ class Settings(BaseSettings):
     budget_enabled: bool = True
     pii_masking_enabled: bool = False
 
+    cascade_enabled: bool = True
+    cascade_alias: str = Field(default="auto", min_length=1)
+    cascade_small_target: str = "groq:openai/gpt-oss-20b"
+    cascade_large_target: str = "groq:openai/gpt-oss-120b"
+    cascade_max_small_chars: int = Field(default=4000, gt=0)
+
     otel_enabled: bool = False
     otel_endpoint: str = "http://127.0.0.1:4318"
     otel_service_name: str = "llm-gateway"
 
     @model_validator(mode="after")
     def _check_routing(self) -> "Settings":
-        """Reject fallbacks that are malformed or name a provider that is not configured.
+        """Reject fallbacks or cascade tiers that are malformed or name an unknown provider.
 
         Returns:
             The settings, unchanged.
@@ -154,12 +165,14 @@ class Settings(BaseSettings):
         if self.secondary_provider_name and not self.secondary_provider_base_url:
             raise ValueError("LLMGW_SECONDARY_PROVIDER_BASE_URL is required with a name")
         known = set(self.provider_names)
-        for specs in self.fallback_models.values():
-            for spec in specs:
-                provider = Target.parse(spec).provider
-                if provider not in known:
-                    msg = f"fallback {spec!r} names unknown provider {provider!r}; known: {known}"
-                    raise ValueError(msg)
+        specs = [spec for targets in self.fallback_models.values() for spec in targets]
+        if self.cascade_enabled:
+            specs += [self.cascade_small_target, self.cascade_large_target]
+        for spec in specs:
+            provider = Target.parse(spec).provider
+            if provider not in known:
+                msg = f"target {spec!r} names unknown provider {provider!r}; known: {known}"
+                raise ValueError(msg)
         return self
 
     @property

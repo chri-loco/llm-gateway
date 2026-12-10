@@ -288,3 +288,36 @@ async def test_eviction_falls_back_to_oldest_when_all_are_open(monkeypatch):
     await router.complete(REQUEST.model_copy(update={"model": "other"}))
 
     assert list(router.breaker_states()) == ["groq:other"]
+
+
+async def test_complete_on_starts_at_the_given_target_and_validates_provider():
+    import pytest
+
+    from app.domain.resilience import RetryPolicy, Target
+    from app.services.router import ProviderRouter
+
+    class Echo:
+        def __init__(self, name):
+            self._name = name
+            self.models = []
+
+        @property
+        def name(self):
+            return self._name
+
+        async def complete(self, request):
+            self.models.append(request.model)
+            return ProviderReply(provider=self._name, status_code=200, body={})
+
+    groq, other = Echo("groq"), Echo("other")
+    router = ProviderRouter(
+        {"groq": groq, "other": other}, primary="groq", fallbacks={}, policy=RetryPolicy()
+    )
+    request = ChatCompletionRequest(model="auto", messages=[{"role": "user", "content": "hi"}])
+
+    reply = await router.complete_on(Target(provider="other", model="m:tag"), request)
+
+    assert (reply.provider, reply.served_model) == ("other", "m:tag")
+    assert other.models == ["m:tag"] and groq.models == []
+    with pytest.raises(ValueError):
+        await router.complete_on(Target(provider="nope", model="m"), request)

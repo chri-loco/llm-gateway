@@ -274,6 +274,29 @@ class ChatService:
             "verifier_cost_usd": cost_usd(verification.model, verification.usage, self._prices),
         }
 
+    def _cascade_fields(self, reply: ProviderReply) -> dict[str, Any]:
+        """Usage-record fields describing the model cascade, if it ran.
+
+        Args:
+            reply: Provider reply.
+
+        Returns:
+            Tier, reason and, after an escalation, the rejected small answer's tokens and cost.
+        """
+        trace = reply.cascade
+        if trace is None:
+            return {}
+        fields: dict[str, Any] = {
+            "cascade_tier": trace.tier,
+            "cascade_reason": trace.reason,
+            "escalated": trace.escalated,
+        }
+        if trace.escalated:
+            model = trace.discarded_model or ""
+            fields["escalation_tokens"] = trace.discarded_usage.total_tokens
+            fields["escalation_cost_usd"] = cost_usd(model, trace.discarded_usage, self._prices)
+        return fields
+
     def _provider_outcome(
         self,
         request: ChatCompletionRequest,
@@ -317,6 +340,7 @@ class ChatService:
             attempts=reply.attempts,
             fallback=reply.fallback,
             **self._verifier_fields(verification),
+            **self._cascade_fields(reply),
         )
         return ChatOutcome(status_code=reply.status_code, body=reply.body, record=record)
 

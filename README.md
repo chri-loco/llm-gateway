@@ -19,8 +19,8 @@ Apps change only their `base_url`.
 |---|---|---|
 | Tokens served from cache | — | _TBD_ |
 | Semantic cache false-hit rate (LLM judge) | < 2% | **0%** (0/29 near-misses) at 94% hit rate on paraphrases, 60 labeled pairs ([details](docs/features/cache.md#evaluation-scriptseval_semantic_cachepy)) |
-| Requests resolved without the large model (cascade) | — | _TBD_ |
-| Cost saved vs. direct calls to the large model | — | _TBD_ |
+| Requests resolved without the large model (cascade) | — | **80%** (48/60 mixed prompts); small answers judged as good as the large model's in 96% ([details](docs/features/cascade.md#measured-2026-12-10-groq-free-tier-gpt-oss-20b--gpt-oss-120b)) |
+| Cost saved vs. direct calls to the large model | — | **−18%** on the eval mix; **−54%** on the requests the small tier answered (cost is dominated by the hard prompts that stay on the large model) |
 | Proxy latency overhead (p50 / p95) | < 10 ms | _TBD_ |
 | Max throughput (req/s, Locust) | — | _TBD_ |
 | Availability during simulated provider outage | > 99% | **100%** (30/30) with the primary model failing 50% of calls; p95 746 ms ([details](docs/features/resilience.md#measured-2026-12-10-groq-free-tier-chaos-on-gpt-oss-120b)) |
@@ -83,7 +83,10 @@ model, call the provider with retry, fallback and circuit breaker, then record u
   per tenant (`429 insufficient_quota`), with counters rebuilt from the Postgres ledger.
 - **PII masking**: emails, IBANs (mod-97), cards (Luhn), phone numbers and IPs are replaced by
   placeholders before the cache and the provider see the request, and restored in the answer.
-- **Model cascade**: rules and a small model (Ollama) handle simple requests; the large model only sees ambiguous ones.
+- **Model cascade** (`model: "auto"`): rules send code, proofs, design and long inputs to the large
+  model; everything else goes to a small model (Groq `gpt-oss-20b`, or a local Ollama model). A gate rejects empty,
+  truncated, refused or escalated small answers and re-asks the large model.
+  `X-LLMGW-Cascade` tells the client `small`, `large` or `escalated`.
 - **Chaos endpoint** (`/admin/chaos`, token-protected) to take a provider or model down, rate-limit it,
   slow it or make it flaky, live during demos.
 - **Observability**: OpenTelemetry traces and metrics; a provisioned Grafana dashboard for traffic, p95
@@ -139,7 +142,7 @@ trace in Grafana. See [docs/features/](docs/README.md#features).
 | Ollama (`make cascade`) | http://localhost:11434 |
 
 All ports are bound to `127.0.0.1`. Ollama is behind the compose profile `cascade` so the default
-stack stays light until M5.
+stack stays light; it is only needed for a local small tier ([docs](docs/features/cascade.md#configuration)).
 
 ## Configuration
 
@@ -200,6 +203,10 @@ tests/           # 1:1 mirror of app/
 | Budget checked before the request, counter in Redis rebuilt from the ledger | One `GET` per request; the ledger stays the source of truth | The request that crosses the budget is served (overshoot ≤ one request per concurrent caller) |
 | Refused requests counted in metrics, not in the ledger | Bad-key floods cannot fill the database | Refusals are aggregated, not auditable per request |
 | Regex + checksum PII detectors, masking before the cache | High precision, no model to run; masked requests share cache entries safely | Names and addresses (need NER) are not masked |
+| Cascade behind a `model: "auto"` alias, explicit models untouched | Opt-in per request; clients that pin a model keep exact control | Clients must change the model name to benefit |
+| Cascade below the cache, above the router | Cached `auto` answers cost nothing; every tier keeps retries, breakers and fallbacks | A cached small-tier answer is served for the TTL even if the large model would answer better |
+| Regex rules first, then the small model with a gate | Rules are free and caught all 12 targeted hard prompts; the gate catches errors, truncation and refusals | Hard prompts without trigger words go to the small model (11/12 still right in the eval) |
+| Rejected small answers recorded and billed (`escalation_cost_usd`) | Budgets and savings stay honest: the discarded call was paid for | One more cost column to explain |
 | Chaos injected inside the gateway, behind an admin token | Failures look exactly like real ones to retries, breakers, metrics and ledger | Simulates provider behaviour, not network partitions |
 | `grafana/otel-lgtm` all-in-one container for local observability | One service instead of four (collector, Prometheus, Tempo, Grafana), pre-wired | Dev only: production would run the components separately |
 | Python first, Rust hot path only if profiling demands it | Ship fast, optimise what is measured | Python overhead must be measured against the < 10 ms target |
@@ -209,6 +216,7 @@ tests/           # 1:1 mirror of app/
 | Tried | Measured | Replaced by |
 |---|---|---|
 | Semantic cache with a similarity threshold only (bge-small) | No threshold with zero false hits: 0.95 → 10% false hits at 42% hit rate; 0.99 → still 1 false hit, 3% hit rate | Similarity as candidate filter + LLM verifier: 0% false hits, 94% hit rate |
+| Small model self-escalation ("reply ESCALATE if not confident") | `gpt-oss-20b` escalated 0 of 48 times, including on the 2 answers it got wrong | Kept as a cheap safety net; quality comes from the routing rules and a capable small tier |
 | Quora-duplicate cross-encoder as a local verifier | Paraphrases scored ≈ 0, "10 km → miles" vs "10 miles → km" scored 0.98 | `gpt-oss-20b` verifier |
 
 ## Roadmap
@@ -218,8 +226,8 @@ tests/           # 1:1 mirror of app/
 - [x] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
 - [x] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
 - [x] M4: Virtual keys, rate limit, budgets, PII masking
-- [ ] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
-  The small tier is any OpenAI-compatible endpoint: e.g. Groq `gpt-oss-20b` → `gpt-oss-120b`
-  (separate free quotas), or a tiny Ollama model on CPU for offline dev
+- [x] M5: Model cascade (rules → small model → large model), cost-saving evaluation.
+  The small tier is any OpenAI-compatible endpoint: Groq `gpt-oss-20b` → `gpt-oss-120b`
+  by default, or a tiny Ollama model on CPU for offline dev
 - [ ] M6: Locust benchmarks, demo video
 - [ ] Extra: Rust hot path with performance comparison

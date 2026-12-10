@@ -100,6 +100,27 @@ class TokenUsage(BaseModel):
         )
 
 
+class CascadeTrace(BaseModel):
+    """What the model cascade did for a request (``model: auto``).
+
+    Attributes:
+        tier: Tier whose answer is returned: ``small`` or ``large``.
+        reason: Why: the routing rule (``simple``, ``code``, ``long_input``...) or, after an
+            escalation, the gate verdict (``escalate``, ``truncated``, ``empty``...).
+        escalated: True if the small tier answered first and its answer was rejected.
+        discarded_model: Model of the rejected small-tier answer, when escalated.
+        discarded_usage: Tokens of that rejected answer: paid for, never shown.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    tier: str
+    reason: str
+    escalated: bool = False
+    discarded_model: str | None = None
+    discarded_usage: TokenUsage = TokenUsage()
+
+
 class ProviderReply(BaseModel):
     """What a provider returned, success or failure, already in OpenAI format.
 
@@ -112,6 +133,7 @@ class ProviderReply(BaseModel):
         served_model: Model that produced the reply, when routing changed or confirmed it.
         attempts: Provider calls made to produce this reply (retries and fallbacks included).
         fallback: True if the reply comes from a fallback target, not the requested one.
+        cascade: What the model cascade did, when the request went through it.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -124,6 +146,7 @@ class ProviderReply(BaseModel):
     served_model: str | None = None
     attempts: int = Field(default=1, ge=0)
     fallback: bool = False
+    cascade: CascadeTrace | None = None
 
     @property
     def ok(self) -> bool:

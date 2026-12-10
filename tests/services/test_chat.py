@@ -492,3 +492,62 @@ async def test_key_id_is_recorded_on_miss_and_hit():
     ).complete(_request(), ctx)
 
     assert miss.record.key_id == hit.record.key_id == 42
+
+
+# --- cascade fields -------------------------------------------------------------------------
+
+
+async def test_escalated_cascade_records_tier_and_discarded_cost():
+    from app.domain.chat import CascadeTrace
+
+    trace = CascadeTrace(
+        tier="large",
+        reason="escalate",
+        escalated=True,
+        discarded_model="small",
+        discarded_usage=TokenUsage(prompt_tokens=1_000_000, completion_tokens=0),
+    )
+    reply = ProviderReply(
+        provider="groq",
+        status_code=200,
+        body={},
+        usage=TokenUsage(prompt_tokens=1_000_000),
+        served_model="m",
+        cascade=trace,
+    )
+    service = ChatService(FakeProvider(reply), clock=lambda: NOW, prices=PRICES)
+
+    record = (await service.complete(_request("auto"), CTX)).record
+
+    assert (record.model, record.served_model) == ("auto", "m")
+    assert (record.cascade_tier, record.cascade_reason, record.escalated) == (
+        "large",
+        "escalate",
+        True,
+    )
+    assert record.cost_usd == Decimal("1")  # served model price
+    assert record.escalation_tokens == 1_000_000
+    assert record.escalation_cost_usd == Decimal("0.1")  # small model price
+
+
+async def test_small_tier_answer_records_no_escalation():
+    from app.domain.chat import CascadeTrace
+
+    reply = ProviderReply(
+        provider="groq",
+        status_code=200,
+        body={},
+        served_model="small",
+        cascade=CascadeTrace(tier="small", reason="simple"),
+    )
+    record = (
+        await ChatService(FakeProvider(reply), clock=lambda: NOW, prices=PRICES).complete(
+            _request("auto"), CTX
+        )
+    ).record
+
+    assert (record.cascade_tier, record.escalated, record.escalation_cost_usd) == (
+        "small",
+        False,
+        None,
+    )

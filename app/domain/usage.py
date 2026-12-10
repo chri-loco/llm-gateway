@@ -60,6 +60,11 @@ class UsageRecord(BaseModel):
         fallback: True if a fallback target answered.
         key_id: Virtual key used, when authentication is on.
         pii_entities: Distinct PII values masked in the request before it left the gateway.
+        cascade_tier: ``small`` or ``large`` when the model cascade answered (``model: auto``).
+        cascade_reason: Rule or gate verdict behind the tier (see ``domain.cascade``).
+        escalated: True if a small-tier answer was rejected and the large tier answered.
+        escalation_tokens: Tokens of that rejected small-tier answer.
+        escalation_cost_usd: Their list-price cost; None without escalation or known price.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -88,3 +93,8 @@ class UsageRecord(BaseModel):
     fallback: bool = False
     key_id: int | None = None
     pii_entities: int = Field(default=0, ge=0)
+    cascade_tier: str | None = None
+    cascade_reason: str | None = None
+    escalated: bool = False
+    escalation_tokens: int = Field(default=0, ge=0)
+    escalation_cost_usd: Decimal | None = None

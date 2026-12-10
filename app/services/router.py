@@ -140,7 +140,7 @@ class ProviderRouter:
         del self._breakers[victim]
 
     async def complete(self, request: ChatCompletionRequest) -> ProviderReply:
-        """Serve the request from the first target that succeeds.
+        """Serve the requested model on the primary provider, then its fallbacks.
 
         Args:
             request: Client request.
@@ -148,8 +148,28 @@ class ProviderRouter:
         Returns:
             The reply, with ``served_model``, ``attempts`` and ``fallback`` filled in.
         """
+        return await self.complete_on(Target(provider=self._primary, model=request.model), request)
+
+    async def complete_on(self, target: Target, request: ChatCompletionRequest) -> ProviderReply:
+        """Serve the request on a given target first, then on the fallbacks of its model.
+
+        Used by the cascade, whose tiers may live on any configured provider.
+
+        Args:
+            target: First target to try; ``request.model`` is replaced by its model.
+            request: Client request.
+
+        Returns:
+            The reply, with ``served_model``, ``attempts`` and ``fallback`` filled in.
+
+        Raises:
+            ValueError: If the target names an unknown provider.
+        """
+        if target.provider not in self._providers:
+            msg = f"unknown provider {target.provider!r}"
+            raise ValueError(msg)
         started = self._clock()
-        chain = fallback_chain(self._primary, request.model, self._fallbacks)
+        chain = fallback_chain(target.provider, target.model, self._fallbacks)
         attempts = 0
         last: ProviderReply | None = None
         last_target = chain[0]

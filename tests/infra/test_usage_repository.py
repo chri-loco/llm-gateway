@@ -66,12 +66,13 @@ async def test_tenant_spend_sums_answers_and_verifier_in_range(sqlite_engine):
     await repo.record(_record("b", cost_usd=None))
     await repo.record(_record("c", tenant="other"))
     await repo.record(_record("d", day=1))
+    await repo.record(_record("e", cost_usd=None, escalation_cost_usd=Decimal("0.002")))
     start = datetime(2026, 12, 5, tzinfo=UTC)
     end = datetime(2027, 1, 1, tzinfo=UTC)
 
     total = await repo.tenant_spend("team-a", start, end)
 
-    assert total == Decimal("0.0010242")
+    assert total == Decimal("0.0030242")
     assert await repo.tenant_spend("nobody", start, end) == 0
 
 

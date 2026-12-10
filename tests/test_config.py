@@ -124,6 +124,8 @@ def test_fallbacks_from_json_with_secondary_provider(clean_env):
         {"LLMGW_SECONDARY_PROVIDER_NAME": "other"},
         {"LLMGW_SECONDARY_PROVIDER_NAME": "a:b", "LLMGW_SECONDARY_PROVIDER_BASE_URL": "x"},
         {"LLMGW_RETRY_MAX_ATTEMPTS": "0"},
+        {"LLMGW_CASCADE_SMALL_TARGET": "ollama:qwen2.5:0.5b"},
+        {"LLMGW_CASCADE_LARGE_TARGET": "no-colon"},
     ],
 )
 def test_invalid_routing_config_is_rejected(clean_env, env):
@@ -157,3 +159,21 @@ def test_governance_defaults_and_derived_needs(clean_env):
         budget_enabled=False,
     )
     assert auth_only.needs_database and not auth_only.needs_redis
+
+
+def test_cascade_defaults_and_ollama_small_tier(clean_env):
+    s = Settings(_env_file=None)
+    assert (s.cascade_enabled, s.cascade_alias, s.cascade_max_small_chars) == (True, "auto", 4000)
+    assert (s.cascade_small_target, s.cascade_large_target) == (
+        "groq:openai/gpt-oss-20b",
+        "groq:openai/gpt-oss-120b",
+    )
+
+    clean_env.setenv("LLMGW_SECONDARY_PROVIDER_NAME", "ollama")
+    clean_env.setenv("LLMGW_SECONDARY_PROVIDER_BASE_URL", "http://127.0.0.1:11434/v1")
+    clean_env.setenv("LLMGW_CASCADE_SMALL_TARGET", "ollama:qwen2.5:0.5b")
+    assert Settings(_env_file=None).cascade_small_target == "ollama:qwen2.5:0.5b"
+
+    clean_env.delenv("LLMGW_SECONDARY_PROVIDER_NAME")
+    clean_env.setenv("LLMGW_CASCADE_ENABLED", "false")  # unknown provider tolerated when off
+    assert Settings(_env_file=None).cascade_enabled is False

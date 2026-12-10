@@ -75,3 +75,11 @@ def test_governance_fields_default_and_validate():
     ctx = RequestContext(request_id="r", tenant="t", feature="f")
     assert ctx.key_id is None
     assert RequestContext(request_id="r", tenant="t", feature="f", key_id=3).key_id == 3
+
+
+def test_cascade_fields_default():
+    r = _record()
+    assert (r.cascade_tier, r.cascade_reason, r.escalated) == (None, None, False)
+    assert (r.escalation_tokens, r.escalation_cost_usd) == (0, None)
+    with pytest.raises(ValidationError):
+        _record(escalation_tokens=-1)

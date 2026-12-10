@@ -185,7 +185,8 @@ async def test_router_wraps_providers_with_chaos_and_exposes_admin(monkeypatch):
         providers = state.router._providers
 
     assert isinstance(state.router, ProviderRouter)
-    assert state.chat_service._provider is state.router
+    assert state.chat_service._provider is state.cascade
+    assert state.cascade._router is state.router
     assert isinstance(state.chaos, ChaosControl)
     assert set(providers) == {"groq", "other"}
     assert all(isinstance(p, ChaosProvider) for p in providers.values())
@@ -292,3 +293,26 @@ def test_no_access_service_without_engine():
         None,
         None,
     )
+
+
+async def test_cascade_disabled_serves_from_router():
+    _, state = await _get(main.create_app(_settings(cascade_enabled=False)), "/health")
+
+    assert state.cascade is None
+    assert state.chat_service._provider is state.router
+
+
+async def test_cascade_tiers_from_config():
+    settings = _settings(
+        secondary_provider_name="ollama",
+        secondary_provider_base_url="http://127.0.0.1:11434/v1",
+        cascade_small_target="ollama:qwen2.5:0.5b",
+        cascade_max_small_chars=99,
+    )
+
+    _, state = await _get(main.create_app(settings), "/health")
+
+    cascade = state.cascade
+    assert (cascade._small.provider, cascade._small.model) == ("ollama", "qwen2.5:0.5b")
+    assert cascade._large.model == "openai/gpt-oss-120b"
+    assert (cascade._alias, cascade._max_small_chars) == ("auto", 99)

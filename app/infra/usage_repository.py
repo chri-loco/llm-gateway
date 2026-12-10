@@ -31,7 +31,7 @@ class SqlUsageRepository:
             await conn.execute(insert(usage_records).values(**record.model_dump()))
 
     async def tenant_spend(self, tenant: str, start: datetime, end: datetime) -> Decimal:
-        """Total list-price spend of a tenant in ``[start, end)``: answers plus verifier calls.
+        """Total list-price spend of a tenant in ``[start, end)``: answers, verifier, escalations.
 
         This is the source of truth the budget counter is rebuilt from.
 
@@ -43,8 +43,10 @@ class SqlUsageRepository:
         Returns:
             The sum; zero when there is no row.
         """
-        cost = func.coalesce(usage_records.c.cost_usd, 0) + func.coalesce(
-            usage_records.c.verifier_cost_usd, 0
+        cost = (
+            func.coalesce(usage_records.c.cost_usd, 0)
+            + func.coalesce(usage_records.c.verifier_cost_usd, 0)
+            + func.coalesce(usage_records.c.escalation_cost_usd, 0)
         )
         query = select(func.coalesce(func.sum(cost), 0)).where(
             usage_records.c.tenant == tenant,
