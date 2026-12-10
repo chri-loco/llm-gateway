@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from fastapi.responses import JSONResponse
@@ -11,11 +11,29 @@ from opentelemetry import trace
 from app.api.deps import get_chat_service, get_usage_sinks
 from app.domain.chat import ChatCompletionRequest, openai_error
 from app.domain.ports import UsageSink
-from app.domain.usage import RequestContext
+from app.domain.usage import RequestContext, UsageRecord
 from app.services.chat import ChatService
 from app.services.usage import record_usage
 
 router = APIRouter()
+
+
+def cache_headers(record: UsageRecord) -> dict[str, str]:
+    """Describe how the request used the cache, for the client.
+
+    Args:
+        record: Usage record of the request.
+
+    Returns:
+        ``X-LLMGW-Cache`` (``hit-exact``, ``hit-semantic``, ``miss`` or ``bypass``) and, on
+        semantic hits, ``X-LLMGW-Cache-Similarity``.
+    """
+    if record.cache_status != "hit":
+        return {"X-LLMGW-Cache": record.cache_status}
+    headers = {"X-LLMGW-Cache": f"hit-{record.cache_kind}"}
+    if record.cache_kind == "semantic" and record.cache_similarity is not None:
+        headers["X-LLMGW-Cache-Similarity"] = f"{record.cache_similarity:.4f}"
+    return headers
 
 
 @router.post("/v1/chat/completions", tags=["openai"])
@@ -27,11 +45,13 @@ async def chat_completions(
     x_llmgw_tenant: Annotated[str, Header(min_length=1, max_length=128)] = "anonymous",
     x_llmgw_feature: Annotated[str, Header(min_length=1, max_length=128)] = "unknown",
     x_llmgw_prompt_version: Annotated[str | None, Header(max_length=64)] = None,
+    x_llmgw_cache: Annotated[Literal["bypass"] | None, Header()] = None,
 ) -> JSONResponse:
-    """Forward a chat completion to the provider and record its usage.
+    """Answer a chat completion from the cache or the provider and record its usage.
 
     Attribution comes from optional headers: ``X-LLMGW-Tenant``, ``X-LLMGW-Feature``,
-    ``X-LLMGW-Prompt-Version``. The usage record is written after the response is sent.
+    ``X-LLMGW-Prompt-Version``; ``X-LLMGW-Cache: bypass`` skips the cache. The usage record
+    is written after the response is sent.
 
     Args:
         request: OpenAI chat-completion body.
@@ -41,9 +61,10 @@ async def chat_completions(
         x_llmgw_tenant: Team or app to attribute the cost to.
         x_llmgw_feature: Feature to attribute the cost to.
         x_llmgw_prompt_version: Prompt template version.
+        x_llmgw_cache: ``bypass`` to neither read nor write the cache.
 
     Returns:
-        The provider's status and body, with an ``X-Request-ID`` header.
+        The status and body, with ``X-Request-ID`` and ``X-LLMGW-Cache`` headers.
     """
     request_id = uuid.uuid4().hex
     headers = {"X-Request-ID": request_id}
@@ -61,8 +82,9 @@ async def chat_completions(
         feature=x_llmgw_feature,
         prompt_version=x_llmgw_prompt_version,
     )
-    outcome = await service.complete(request, ctx)
+    outcome = await service.complete(request, ctx, use_cache=x_llmgw_cache is None)
     record = outcome.record
+    headers |= cache_headers(record)
 
     span = trace.get_current_span()
     span.set_attribute("llmgw.request_id", record.request_id)
@@ -74,6 +96,14 @@ async def chat_completions(
     span.set_attribute("llmgw.tokens.completion", record.completion_tokens)
     if record.cost_usd is not None:
         span.set_attribute("llmgw.cost_usd", float(record.cost_usd))
+    span.set_attribute("llmgw.cache.status", record.cache_status)
+    if record.cache_kind is not None:
+        span.set_attribute("llmgw.cache.kind", record.cache_kind)
+    if record.cache_similarity is not None:
+        span.set_attribute("llmgw.cache.similarity", record.cache_similarity)
+    span.set_attribute("llmgw.cache.tokens_saved", record.tokens_saved)
+    if record.verifier_tokens:
+        span.set_attribute("llmgw.cache.verifier_tokens", record.verifier_tokens)
 
     background.add_task(record_usage, sinks, record)
     return JSONResponse(outcome.body, status_code=outcome.status_code, headers=headers)

@@ -8,6 +8,31 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      # CI-only throwaway credentials for the service containers below.
+      POSTGRES_USER: llmgw
+      POSTGRES_PASSWORD: ci-only
+      POSTGRES_DB: llmgw
+      REDIS_PASSWORD: ci-only
+    services:
+      redis:
+        image: redis/redis-stack:7.4.0-v8
+        env:
+          REDIS_ARGS: --requirepass ci-only
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli -a ci-only --no-auth-warning ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: llmgw
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: llmgw
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U llmgw -d llmgw"
+          --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v7
 
@@ -15,13 +40,16 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Cache embedding model
+        uses: actions/cache@v6
+        with:
+          path: .cache/fastembed
+          key: fastembed-${{ hashFiles('app/config.py') }}
+
       - name: Install dependencies
         run: uv sync --locked
 
       - name: Validate docker compose
-        env:
-          POSTGRES_PASSWORD: ci-only
-          REDIS_PASSWORD: ci-only
         run: docker compose config -q
 
       - name: Ruff lint
@@ -33,5 +61,8 @@ jobs:
       - name: Mypy
         run: uv run mypy
 
-      - name: Pytest
-        run: uv run pytest --cov -m "not integration"
+      - name: Migrate the ledger database
+        run: uv run alembic upgrade head && uv run alembic check
+
+      - name: Pytest (unit + integration against Redis Stack and Postgres)
+        run: uv run pytest --cov

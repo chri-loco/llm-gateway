@@ -28,6 +28,19 @@ class Settings(BaseSettings):
         postgres_user: Postgres user (``POSTGRES_USER``).
         postgres_password: Postgres password (``POSTGRES_PASSWORD``).
         postgres_db: Postgres database (``POSTGRES_DB``).
+        cache_enabled: Serve and store answers in the exact cache.
+        semantic_cache_enabled: Also look up and store answers by embedding similarity.
+        semantic_min_similarity: Cosine similarity needed to become a semantic candidate.
+        semantic_verifier_model: Model that confirms each candidate before it is served.
+        semantic_max_chars: Longer request texts skip the semantic cache (the embedding model
+            truncates long inputs).
+        cache_ttl_s: Lifetime of cached answers, in seconds.
+        embedding_model: fastembed model id.
+        embedding_dimensions: Vector length of ``embedding_model``.
+        embedding_cache_dir: Where the embedding model weights are stored.
+        redis_host: Redis host.
+        redis_port: Redis port.
+        redis_password: Redis password (``REDIS_PASSWORD``).
         otel_enabled: Export traces and metrics over OTLP.
         otel_endpoint: OTLP/HTTP collector root.
         otel_service_name: ``service.name`` resource attribute.
@@ -58,6 +71,22 @@ class Settings(BaseSettings):
     )
     postgres_db: str = Field(
         default="llmgw", validation_alias=AliasChoices("POSTGRES_DB", "postgres_db")
+    )
+
+    cache_enabled: bool = True
+    semantic_cache_enabled: bool = True
+    semantic_min_similarity: float = Field(default=0.86, gt=0, le=1)
+    semantic_verifier_model: str = "openai/gpt-oss-20b"
+    semantic_max_chars: int = Field(default=2000, gt=0)
+    cache_ttl_s: int = Field(default=86_400, gt=0)
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dimensions: int = Field(default=384, gt=0)
+    embedding_cache_dir: str = ".cache/fastembed"
+    redis_host: str = "127.0.0.1"
+    redis_port: int = 6379
+    redis_password: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("REDIS_PASSWORD", "redis_password"),
     )
 
     otel_enabled: bool = False

@@ -6,8 +6,10 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.api import chat
+from app.api.chat import cache_headers
 from app.api.deps import get_chat_service, get_usage_sinks
 from app.api.errors import register_error_handlers
+from app.domain.cache import CacheHit
 from app.domain.chat import ProviderReply, TokenUsage
 from app.domain.pricing import ModelPrice
 from app.services.chat import ChatService
@@ -40,14 +42,17 @@ class Sink:
 
 @pytest.fixture
 def make_client():
-    def _make(reply):
+    def _make(reply, cache=None):
         provider = FakeProvider(reply)
         sink = Sink()
         app = FastAPI()
         register_error_handlers(app)
         app.include_router(chat.router)
         service = ChatService(
-            provider, clock=lambda: datetime(2026, 12, 10, tzinfo=UTC), prices=PRICES
+            provider,
+            clock=lambda: datetime(2026, 12, 10, tzinfo=UTC),
+            prices=PRICES,
+            cache=cache,
         )
         app.dependency_overrides[get_chat_service] = lambda: service
         app.dependency_overrides[get_usage_sinks] = lambda: [sink]
@@ -144,3 +149,145 @@ async def test_invalid_body_returns_openai_style_400(make_client):
     assert error["type"] == "invalid_request_error"
     assert "messages" in error["message"]
     assert provider.calls == 0
+
+
+class FakeCache:
+    def __init__(self, hit=None):
+        self.hit = hit
+        self.stored = 0
+
+    async def get_exact(self, key):
+        return self.hit
+
+    async def find_similar(self, scope, vector, min_similarity):
+        return None
+
+    async def store(self, key, scope, body, semantic):
+        self.stored += 1
+
+
+OK = ProviderReply(
+    provider="fake", status_code=200, body={"choices": [{"message": {"content": "fresh"}}]}
+)
+
+
+async def test_cache_hit_is_served_without_provider_and_labelled(make_client):
+    cached = {"choices": [{"message": {"content": "cached"}}], "usage": {"prompt_tokens": 4}}
+    client, provider, sink = make_client(
+        OK, FakeCache(CacheHit(kind="exact", body=cached, similarity=1.0))
+    )
+
+    async with client:
+        resp = await client.post("/v1/chat/completions", json=BODY)
+
+    assert resp.json() == cached
+    assert resp.headers["x-llmgw-cache"] == "hit-exact"
+    assert provider.calls == 0
+    assert (sink.records[0].cache_status, sink.records[0].tokens_saved) == ("hit", 4)
+
+
+async def test_bypass_header_skips_the_cache(make_client):
+    cache = FakeCache(CacheHit(kind="exact", body={}, similarity=1.0))
+    client, provider, _ = make_client(OK, cache)
+
+    async with client:
+        resp = await client.post(
+            "/v1/chat/completions", json=BODY, headers={"X-LLMGW-Cache": "bypass"}
+        )
+
+    assert resp.json()["choices"][0]["message"]["content"] == "fresh"
+    assert resp.headers["x-llmgw-cache"] == "bypass"
+    assert (provider.calls, cache.stored) == (1, 0)
+
+
+async def test_unknown_cache_header_value_is_rejected(make_client):
+    client, provider, _ = make_client(OK, FakeCache())
+
+    async with client:
+        resp = await client.post(
+            "/v1/chat/completions", json=BODY, headers={"X-LLMGW-Cache": "sometimes"}
+        )
+
+    assert resp.status_code == 400
+    assert provider.calls == 0
+
+
+async def test_miss_is_labelled_and_stored(make_client):
+    cache = FakeCache()
+    client, _, _ = make_client(OK, cache)
+
+    async with client:
+        resp = await client.post("/v1/chat/completions", json=BODY)
+
+    assert resp.headers["x-llmgw-cache"] == "miss"
+    assert cache.stored == 1
+
+
+def _record(**cache):
+    from app.domain.usage import UsageRecord
+
+    return UsageRecord(
+        request_id="r",
+        created_at=datetime(2026, 12, 10, tzinfo=UTC),
+        tenant="t",
+        feature="f",
+        prompt_version=None,
+        provider="cache",
+        model="m",
+        status_code=200,
+        prompt_tokens=0,
+        completion_tokens=0,
+        cost_usd=Decimal(0),
+        latency_ms=1.0,
+        **cache,
+    )
+
+
+def test_cache_headers_for_semantic_hits_include_similarity():
+    record = _record(cache_status="hit", cache_kind="semantic", cache_similarity=0.96123)
+
+    assert cache_headers(record) == {
+        "X-LLMGW-Cache": "hit-semantic",
+        "X-LLMGW-Cache-Similarity": "0.9612",
+    }
+    assert cache_headers(_record()) == {"X-LLMGW-Cache": "bypass"}
+
+
+async def test_verifier_tokens_reach_the_record(make_client):
+    from app.domain.cache import Verification
+    from app.services.chat import SemanticCacheConfig
+
+    class Embedder:
+        dimensions = 2
+
+        async def embed(self, text):
+            return [1.0, 0.0]
+
+    class Verifier:
+        async def verify(self, cached_text, text):
+            usage = TokenUsage(prompt_tokens=7, completion_tokens=1)
+            return Verification(same_answer=True, model="m", usage=usage)
+
+    cached = {"choices": [{"message": {"content": "cached"}}]}
+    candidate = CacheHit(kind="semantic", body=cached, similarity=0.93, cached_text="user: hey")
+
+    class SemanticCache(FakeCache):
+        async def find_similar(self, scope, vector, min_similarity):
+            return candidate
+
+    client, provider, sink = make_client(OK, SemanticCache())
+    service = ChatService(
+        provider,
+        clock=lambda: datetime(2026, 12, 10, tzinfo=UTC),
+        prices=PRICES,
+        cache=SemanticCache(),
+        semantic=SemanticCacheConfig(Embedder(), Verifier(), 0.9, 1000),
+    )
+    client._transport.app.dependency_overrides[get_chat_service] = lambda: service
+
+    async with client:
+        resp = await client.post("/v1/chat/completions", json=BODY)
+
+    assert resp.headers["x-llmgw-cache"] == "hit-semantic"
+    assert resp.headers["x-llmgw-cache-similarity"] == "0.9300"
+    assert sink.records[0].verifier_tokens == 8

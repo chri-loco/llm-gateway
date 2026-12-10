@@ -22,9 +22,10 @@ No pull requests; feature branches stay local. The rules live in `CLAUDE.md`.
 | Conventions | `tests/test_conventions.py` | Every function and class (private and nested too) has a docstring right after its definition; every module is referenced in `docs/` |
 | Compose | `docker compose config -q` | Compose file valid, required secrets present |
 
-`make test` runs all of them (unit tests only); CI (`.github/workflows/tests.yml`) runs the same on
-every push. `make test-integration` starts the infra, applies migrations and runs the tests marked
-`integration` against the real Postgres.
+`make test` runs all of them (unit tests only). `make test-integration` starts the infra, applies
+migrations and runs the tests marked `integration` against the real Redis Stack and Postgres (and
+the real embedding model). CI (`.github/workflows/tests.yml`) runs both on every push, with Redis
+Stack and Postgres as service containers, after `alembic upgrade head` and `alembic check`.
 
 ## Make targets
 
@@ -58,7 +59,8 @@ def init_env(root: Path) -> bool:
 
 `tests/` mirrors the source tree 1:1: `app/<layer>/<name>.py` → `tests/<layer>/test_<name>.py`,
 `app/<name>.py` → `tests/test_<name>.py`, `scripts/<name>.py` → `tests/scripts/test_<name>.py`.
-Tests that need real Redis/Postgres are marked `@pytest.mark.integration` and are excluded in CI.
+Tests that need real Redis/Postgres are marked `@pytest.mark.integration`; `make test` skips them,
+CI runs them against service containers.
 
 ## Claude Code automation (`.claude/`)
 

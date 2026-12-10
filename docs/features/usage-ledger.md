@@ -9,7 +9,7 @@ version), what (provider, model, status), how much (tokens, cost at list price) 
 | Module | Logic |
 |---|---|
 | `app/domain/pricing.py` | `cost_usd = (prompt_tokens × input_price + completion_tokens × output_price) / 1M`, in `Decimal` (no float rounding). Prices are **list prices** even on free tiers, so the ledger shows what the traffic would cost in production and later milestones can measure savings (cache, cascade). A model without a known price gets `cost_usd = None`, never 0, so unknown costs are visible. Default table: Groq `openai/gpt-oss-20b` $0.17 / $0.36 and `openai/gpt-oss-120b` $0.33 / $0.71 per 1M tokens (checked 2026-12-10 on console.groq.com/docs/models). |
-| `app/domain/usage.py` | `RequestContext` (request id + attribution, validated lengths) and `UsageRecord` (frozen; non-negative tokens and latency; `cache_status` is `bypass` until the cache exists in M2). |
+| `app/domain/usage.py` | `RequestContext` (request id + attribution, validated lengths) and `UsageRecord` (frozen; non-negative tokens and latency; `cache_status` `hit`/`miss`/`bypass`; on hits `cache_kind`, `cache_similarity`, `tokens_saved` and `cost_saved_usd` (list price of the cached answer); `verifier_tokens` and `verifier_cost_usd` for semantic-candidate checks, so the cache's own cost is never hidden). On a hit `provider` is `cache` and billed tokens and `cost_usd` are 0. |
 
 ## Sinks
 

@@ -34,6 +34,12 @@ usage_records = Table(
     Column("cost_usd", Numeric(18, 10)),
     Column("latency_ms", Float, nullable=False),
     Column("cache_status", String(16), nullable=False),
+    Column("cache_kind", String(16)),
+    Column("cache_similarity", Float),
+    Column("tokens_saved", Integer, nullable=False, server_default="0"),
+    Column("cost_saved_usd", Numeric(18, 10)),
+    Column("verifier_tokens", Integer, nullable=False, server_default="0"),
+    Column("verifier_cost_usd", Numeric(18, 10)),
 )
 
 

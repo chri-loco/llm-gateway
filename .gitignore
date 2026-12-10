@@ -24,3 +24,6 @@ build/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local model caches (on D:, never committed)
+.cache/

@@ -30,7 +30,7 @@ touches `infra/` plus the wiring.
 
 | Module | Logic |
 |---|---|
-| `app/main.py` | `create_app(settings)` is the only place that knows concrete classes. At creation: telemetry (if enabled), error handlers, routes, `GET /health` (liveness: `{"status": "ok", "version": ...}`, touches no dependency). In the lifespan: one shared `httpx.AsyncClient` (provider timeout), the provider, `ChatService` with a UTC clock, and the usage sinks (Postgres ledger and/or OTel metrics, each optional); on shutdown it disposes the engine and flushes telemetry. There is no module-level `app`: uvicorn calls the factory, so importing the module has no side effects (tests never pick up the developer's `.env`). |
+| `app/main.py` | `create_app(settings)` is the only place that knows concrete classes. At creation: telemetry (if enabled), error handlers, routes, `GET /health` (liveness: `{"status": "ok", "version": ...}`, touches no dependency). In the lifespan: one shared `httpx.AsyncClient` (provider timeout), the provider, the cache (`_create_cache`: Redis client, vector index, embedding model warm-up, LLM verifier on the same provider; a failure there is logged and leaves the gateway running with the exact cache or none), `ChatService` with a UTC clock, and the usage sinks (Postgres ledger and/or OTel metrics, each optional); on shutdown it closes Redis, disposes the engine and flushes telemetry. There is no module-level `app`: uvicorn calls the factory, so importing the module has no side effects (tests never pick up the developer's `.env`). |
 | `app/config.py` | `Settings` (pydantic-settings) reads `LLMGW_*` env vars and the local `.env`; Postgres credentials reuse the compose `POSTGRES_*` variables and build `database_url` (URL-encoded). The API key is a `SecretStr`, never shown in `repr` or logs. `get_settings()` caches it, so config is read once per process. See [configuration.md](configuration.md). |
 | `app/dev.py` | `main()` is the `uv run dev` entry point (`[project.scripts]`). It reads `Settings` and starts uvicorn on the factory `app.main:create_app` (`factory=True`) with host, port and reload from config. Uvicorn is never launched by hand. |
 
@@ -41,11 +41,12 @@ touches `infra/` plus the wiring.
 | Chat completions | `app/api/chat.py`, `app/api/errors.py`, `app/api/deps.py`, `app/domain/chat.py`, `app/domain/ports.py`, `app/services/chat.py`, `app/infra/providers/openai_compatible.py` | [features/chat-completions.md](features/chat-completions.md) |
 | Usage ledger and cost | `app/domain/pricing.py`, `app/domain/usage.py`, `app/services/usage.py`, `app/infra/db.py`, `app/infra/usage_repository.py` | [features/usage-ledger.md](features/usage-ledger.md) |
 | Observability | `app/infra/telemetry.py` | [features/observability.md](features/observability.md) |
+| Response cache | `app/domain/cache.py`, `app/infra/redis_cache.py`, `app/infra/embeddings.py`, `app/infra/llm_verifier.py`, `scripts/eval_semantic_cache.py` | [features/cache.md](features/cache.md) |
 
 ## Request flow (target design)
 
 Built milestone by milestone; M1 implements validation, the provider call and usage recording.
-Rate limits, cache and resilience come next.
+Rate limits, budgets and resilience come next.
 
 ```mermaid
 sequenceDiagram
@@ -57,7 +58,7 @@ sequenceDiagram
     C->>A: POST /v1/chat/completions
     A->>S: authenticated request + tenant
     S->>R: rate limit / budget check (M4)
-    S->>R: exact cache, then semantic cache (M2)
+    S->>R: exact cache, then semantic candidate + LLM verification
     alt cache hit
         R-->>S: cached response
     else miss

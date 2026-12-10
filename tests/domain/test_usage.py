@@ -26,11 +26,30 @@ def _record(**overrides):
 
 
 def test_record_defaults_cache_status_to_bypass():
-    assert _record().cache_status == "bypass"
+    r = _record()
+    assert r.cache_status == "bypass"
+    assert (r.cache_kind, r.cache_similarity, r.tokens_saved, r.cost_saved_usd) == (
+        None,
+        None,
+        0,
+        None,
+    )
+
+
+def test_record_accepts_hit_details():
+    r = _record(cache_status="hit", cache_kind="semantic", cache_similarity=0.97, tokens_saved=9)
+    assert (r.cache_kind, r.tokens_saved) == ("semantic", 9)
 
 
 @pytest.mark.parametrize(
-    "overrides", [{"prompt_tokens": -1}, {"latency_ms": -0.1}, {"cache_status": "maybe"}]
+    "overrides",
+    [
+        {"prompt_tokens": -1},
+        {"latency_ms": -0.1},
+        {"cache_status": "maybe"},
+        {"cache_kind": "fuzzy"},
+        {"tokens_saved": -1},
+    ],
 )
 def test_record_rejects_invalid_values(overrides):
     with pytest.raises(ValidationError):
