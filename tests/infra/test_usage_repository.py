@@ -60,6 +60,31 @@ async def test_duplicate_request_id_is_rejected(sqlite_engine):
         await repo.record(_record("dup"))
 
 
+async def test_record_many_inserts_all_rows_in_one_call(sqlite_engine):
+    repo = SqlUsageRepository(sqlite_engine)
+
+    await repo.record_many([])  # nothing to do, no statement
+    await repo.record_many([_record("a"), _record("b", tenant="team-b")])
+
+    async with sqlite_engine.connect() as conn:
+        rows = (
+            await conn.execute(select(usage_records.c.request_id, usage_records.c.tenant))
+        ).all()
+    assert sorted(rows) == [("a", "team-a"), ("b", "team-b")]
+
+
+async def test_record_many_is_all_or_nothing(sqlite_engine):
+    repo = SqlUsageRepository(sqlite_engine)
+    await repo.record(_record("dup"))
+
+    with pytest.raises(IntegrityError):
+        await repo.record_many([_record("new"), _record("dup")])
+
+    async with sqlite_engine.connect() as conn:
+        ids = (await conn.execute(select(usage_records.c.request_id))).scalars().all()
+    assert ids == ["dup"]
+
+
 async def test_tenant_spend_sums_answers_and_verifier_in_range(sqlite_engine):
     repo = SqlUsageRepository(sqlite_engine)
     await repo.record(_record("a", verifier_cost_usd=Decimal("0.001")))

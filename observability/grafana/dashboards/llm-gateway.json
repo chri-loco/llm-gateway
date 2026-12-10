@@ -50,7 +50,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(llmgw_requests_total[$__rate_interval]))",
-          "legendFormat": "__auto"
+          "legendFormat": "__auto",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -94,8 +95,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(llmgw_requests_total{status_code!~\"2..\"}[$__rate_interval])) / clamp_min(sum(rate(llmgw_requests_total[$__rate_interval])), 1e-9)",
-          "legendFormat": "__auto"
+          "expr": "(sum(rate(llmgw_requests_total{status_code!~\"2..\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(llmgw_requests_total[$__rate_interval])), 1e-9)",
+          "legendFormat": "__auto",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -140,7 +142,8 @@
             "uid": "prometheus"
           },
           "expr": "(sum(rate(llmgw_requests_total{cache_status=\"hit\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(llmgw_requests_total{cache_status!=\"bypass\"}[$__rate_interval])) or vector(0), 1e-9)",
-          "legendFormat": "__auto"
+          "legendFormat": "__auto",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -185,7 +188,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(increase(llmgw_cost_USD_total[$__range])) or vector(0)",
-          "legendFormat": "__auto"
+          "legendFormat": "__auto",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -230,7 +234,8 @@
             "uid": "prometheus"
           },
           "expr": "(sum(increase(llmgw_cache_cost_saved_USD_total[$__range])) or vector(0)) - (sum(increase(llmgw_cache_verifier_cost_USD_total[$__range])) or vector(0))",
-          "legendFormat": "__auto"
+          "legendFormat": "__auto",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -275,7 +280,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(increase(llmgw_fallbacks_total[$__range])) or vector(0)",
-          "legendFormat": "__auto"
+          "legendFormat": "__auto",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -333,7 +339,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (status_code) (rate(llmgw_requests_total[$__rate_interval]))",
-          "legendFormat": "{{status_code}}"
+          "legendFormat": "{{status_code}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -367,7 +374,8 @@
             "uid": "prometheus"
           },
           "expr": "histogram_quantile(0.5, sum by (le, cache_status) (rate(llmgw_provider_latency_milliseconds_bucket[$__rate_interval])))",
-          "legendFormat": "p50 {{cache_status}}"
+          "legendFormat": "p50 {{cache_status}}",
+          "interval": "10s"
         },
         {
           "refId": "B",
@@ -376,7 +384,8 @@
             "uid": "prometheus"
           },
           "expr": "histogram_quantile(0.95, sum by (le, cache_status) (rate(llmgw_provider_latency_milliseconds_bucket[$__rate_interval])))",
-          "legendFormat": "p95 {{cache_status}}"
+          "legendFormat": "p95 {{cache_status}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -423,7 +432,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (provider, model, outcome) (rate(llmgw_provider_attempts_total[$__rate_interval]))",
-          "legendFormat": "{{provider}}:{{model}} {{outcome}}"
+          "legendFormat": "{{provider}}:{{model}} {{outcome}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -457,7 +467,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (source, destination) (rate(llmgw_fallbacks_total[$__rate_interval]))",
-          "legendFormat": "{{source}} → {{destination}}"
+          "legendFormat": "{{source}} → {{destination}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -491,7 +502,8 @@
             "uid": "prometheus"
           },
           "expr": "max by (target) (llmgw_breaker_state)",
-          "legendFormat": "{{target}}"
+          "legendFormat": "{{target}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -577,7 +589,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (tenant) (rate(llmgw_cost_USD_total[$__rate_interval])) * 3600",
-          "legendFormat": "{{tenant}}"
+          "legendFormat": "{{tenant}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -611,7 +624,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (cache_status, cache_kind) (rate(llmgw_requests_total[$__rate_interval]))",
-          "legendFormat": "{{cache_status}} {{cache_kind}}"
+          "legendFormat": "{{cache_status}} {{cache_kind}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -645,7 +659,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(llmgw_tokens_total[$__rate_interval])) or vector(0)",
-          "legendFormat": "billed"
+          "legendFormat": "billed",
+          "interval": "10s"
         },
         {
           "refId": "B",
@@ -654,7 +669,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(llmgw_cache_tokens_saved_total[$__rate_interval])) or vector(0)",
-          "legendFormat": "from cache"
+          "legendFormat": "from cache",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -701,7 +717,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (code) (rate(llmgw_access_denied_total[$__rate_interval])) or vector(0)",
-          "legendFormat": "{{code}}"
+          "legendFormat": "{{code}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -735,7 +752,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (tenant) (rate(llmgw_pii_entities_total[$__rate_interval])) or vector(0)",
-          "legendFormat": "{{tenant}}"
+          "legendFormat": "{{tenant}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -782,7 +800,8 @@
             "uid": "prometheus"
           },
           "expr": "sum by (cascade_tier) (rate(llmgw_requests_total{cascade_tier!=\"none\", provider!=\"cache\"}[$__rate_interval])) or vector(0)",
-          "legendFormat": "{{cascade_tier}}"
+          "legendFormat": "{{cascade_tier}}",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {
@@ -816,7 +835,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(llmgw_cost_USD_total{cascade_tier!=\"none\"}[$__rate_interval])) * 3600 or vector(0)",
-          "legendFormat": "answers"
+          "legendFormat": "answers",
+          "interval": "10s"
         },
         {
           "refId": "B",
@@ -825,7 +845,8 @@
             "uid": "prometheus"
           },
           "expr": "sum(rate(llmgw_cascade_escalation_cost_USD_total[$__rate_interval])) * 3600 or vector(0)",
-          "legendFormat": "rejected small answers"
+          "legendFormat": "rejected small answers",
+          "interval": "10s"
         }
       ],
       "fieldConfig": {

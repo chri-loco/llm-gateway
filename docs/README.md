@@ -21,8 +21,7 @@ these pages explain the logic.
 | [features/resilience.md](features/resilience.md) | M3: retry with backoff + jitter, circuit breaker, fallback, chaos, admin API, dashboard |
 | [features/governance.md](features/governance.md) | M4: virtual keys, per-key rate limits, tenant budgets, PII masking |
 | [features/cascade.md](features/cascade.md) | M5: model cascade (rules → small model → large model), cost/quality evaluation |
-
-Benchmark pages are added with the milestone that builds each feature.
+| [features/benchmarks.md](features/benchmarks.md) | M6: latency overhead and throughput benchmarks (mock provider, Locust), profiling fixes, demo video |
 
 ## Rule
 

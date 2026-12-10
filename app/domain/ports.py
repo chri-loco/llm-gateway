@@ -132,6 +132,19 @@ class UsageSink(Protocol):
 
 
 @runtime_checkable
+class BatchUsageSink(UsageSink, Protocol):
+    """A usage sink that can also store many records in one round trip."""
+
+    async def record_many(self, records: Sequence[UsageRecord]) -> None:
+        """Persist or export several records at once.
+
+        Args:
+            records: The records to store.
+        """
+        ...
+
+
+@runtime_checkable
 class ResilienceEvents(Protocol):
     """Receives what the router does, for metrics; must be fast and never raise."""
 

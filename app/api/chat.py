@@ -90,7 +90,8 @@ async def chat_completions(
     With authentication on, the virtual key (``Authorization: Bearer``) is checked first and its
     tenant is billed; ``X-LLMGW-Tenant`` is then ignored. Otherwise attribution comes from optional
     headers: ``X-LLMGW-Tenant``, ``X-LLMGW-Feature``, ``X-LLMGW-Prompt-Version``;
-    ``X-LLMGW-Cache: bypass`` skips the cache. The usage record is written after the response.
+    ``X-LLMGW-Cache: bypass`` skips the cache. The usage record is queued after the response
+    and written in batches (``BufferedUsageSink``).
 
     Args:
         request: OpenAI chat-completion body.

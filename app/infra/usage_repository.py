@@ -1,5 +1,6 @@
 """Usage ledger in SQL: one row per gateway request."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 
@@ -29,6 +30,17 @@ class SqlUsageRepository:
         """
         async with self._engine.begin() as conn:
             await conn.execute(insert(usage_records).values(**record.model_dump()))
+
+    async def record_many(self, records: Sequence[UsageRecord]) -> None:
+        """Insert several records with one multi-row statement, in one transaction.
+
+        Args:
+            records: The records to store.
+        """
+        if not records:
+            return
+        async with self._engine.begin() as conn:
+            await conn.execute(insert(usage_records), [r.model_dump() for r in records])
 
     async def tenant_spend(self, tenant: str, start: datetime, end: datetime) -> Decimal:
         """Total list-price spend of a tenant in ``[start, end)``: answers, verifier, escalations.

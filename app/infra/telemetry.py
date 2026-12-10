@@ -40,6 +40,9 @@ class Telemetry:
     def instrument_app(self, app: FastAPI) -> None:
         """Create a server span and HTTP metrics for every request of ``app``.
 
+        The per-message ``receive``/``send`` child spans are left out: they carry no information
+        a gateway operator uses and cost about a millisecond per request (M6 benchmark).
+
         Args:
             app: The FastAPI application, before it starts serving.
         """
@@ -48,6 +51,7 @@ class Telemetry:
             tracer_provider=self.tracer_provider,
             meter_provider=self.meter_provider,
             excluded_urls="health",
+            exclude_spans=["receive", "send"],
         )
 
     def instrument_client(self, client: httpx.AsyncClient) -> None:

@@ -23,6 +23,7 @@ def test_defaults_without_env(clean_env):
     assert settings.provider_base_url == "https://api.groq.com/openai/v1"
     assert settings.provider_api_key is None
     assert settings.usage_ledger_enabled is True
+    assert settings.usage_flush_interval_s == 0.5
     assert settings.otel_enabled is False
 
 
@@ -82,6 +83,14 @@ def test_similarity_threshold_bounds(clean_env, value):
 
 def test_timeout_must_be_positive(clean_env):
     clean_env.setenv("LLMGW_PROVIDER_TIMEOUT_S", "0")
+
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("value", ["0", "61"])
+def test_usage_flush_interval_bounds(clean_env, value):
+    clean_env.setenv("LLMGW_USAGE_FLUSH_INTERVAL_S", value)
 
     with pytest.raises(ValueError):
         Settings(_env_file=None)

@@ -128,3 +128,12 @@ async def test_rate_limit_reply_carries_retry_after():
         reply = await OpenAICompatibleProvider("groq", "http://p", "k", client).complete(REQUEST)
 
     assert (reply.status_code, reply.retry_after_s) == (429, 7.0)
+
+
+def test_httpcore_backend_detection_is_cached_by_the_import_system():
+    # httpcore imports sniffio on every pool operation. Without it installed (recent anyio no
+    # longer pulls it in), each failed import rescans sys.path on disk: in the M6 profile that
+    # was 56% of the gateway's CPU on uncached requests. Keep it a direct dependency.
+    import importlib.util
+
+    assert importlib.util.find_spec("sniffio") is not None

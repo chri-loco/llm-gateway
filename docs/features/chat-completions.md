@@ -22,7 +22,7 @@ sequenceDiagram
     P-->>S: ProviderReply (status, body, usage) — never raises
     S-->>A: ChatOutcome (status, body, UsageRecord with tokens, cost, latency)
     A-->>C: provider status + body, X-Request-ID header
-    A-)U: background: record_usage(sinks, record)
+    A-)U: background: record_usage(sinks, record), queued, written in batches every 0.5 s
 ```
 
 ## Modules

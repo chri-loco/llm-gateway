@@ -94,3 +94,17 @@ def test_router_and_cascade_satisfy_targeted_provider():
         router, "auto", Target(provider="p", model="s"), Target(provider="p", model="l"), 10
     )
     assert isinstance(cascade, ChatProvider)
+
+
+def test_batch_usage_sink_needs_record_many():
+    from app.domain.ports import BatchUsageSink
+    from app.infra.spend import RedisSpendStore
+    from app.infra.usage_repository import SqlUsageRepository
+
+    class Redis:
+        def register_script(self, source):
+            return None
+
+    assert isinstance(SqlUsageRepository(engine=None), BatchUsageSink)
+    assert isinstance(RedisSpendStore(Redis()), BatchUsageSink)
+    assert not isinstance(FakeSink(), BatchUsageSink)

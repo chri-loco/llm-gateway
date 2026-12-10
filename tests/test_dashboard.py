@@ -47,3 +47,23 @@ def test_provisioning_points_at_the_mounted_folder():
 
     path = config["providers"][0]["options"]["path"]
     assert f"./observability/grafana/dashboards:{path}:ro" in compose
+
+
+def test_queries_use_the_export_interval_as_min_step():
+    # The lgtm datasource assumes a 60 s scrape, which makes $__rate_interval 4 minutes; the
+    # gateway pushes metrics every 10 s, so every query declares it and reacts within ~40 s.
+    dashboard = json.loads(DASHBOARD.read_text(encoding="utf-8"))
+    targets = [t for p in dashboard["panels"] for t in p.get("targets", [])]
+
+    assert targets
+    assert {t.get("interval") for t in targets} == {"10s"}
+
+
+def test_error_rate_is_zero_not_empty_without_errors():
+    dashboard = json.loads(DASHBOARD.read_text(encoding="utf-8"))
+    [panel] = [p for p in dashboard["panels"] if p.get("title") == "Error rate"]
+
+    assert (
+        panel["targets"][0]["expr"].startswith("(sum(rate(")
+        and "or vector(0))" in (panel["targets"][0]["expr"])
+    )

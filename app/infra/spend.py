@@ -14,7 +14,7 @@ A request recorded between the ledger sum and the ``SET NX`` can be missed once;
 request and disappears when the counter expires.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 from decimal import Decimal
 
@@ -105,8 +105,19 @@ class RedisSpendStore:
         Args:
             record: Usage record.
         """
-        cost = record_cost(record)
-        if cost <= 0:
-            return
-        key = spend_key(record.tenant, month_period(record.created_at))
-        await self._incr(keys=[key], args=[str(cost)])
+        await self.record_many([record])
+
+    async def record_many(self, records: Sequence[UsageRecord]) -> None:
+        """Add the costs of several records, one increment per tenant and period.
+
+        Args:
+            records: Usage records.
+        """
+        totals: dict[str, Decimal] = {}
+        for record in records:
+            cost = record_cost(record)
+            if cost > 0:
+                key = spend_key(record.tenant, month_period(record.created_at))
+                totals[key] = totals.get(key, Decimal(0)) + cost
+        for key, cost in totals.items():
+            await self._incr(keys=[key], args=[str(cost)])
