@@ -107,7 +107,10 @@ class OtelUsageMetrics:
 
     Metrics (Prometheus names after the collector): ``llmgw_requests_total``,
     ``llmgw_tokens_total`` (``type`` = prompt/completion), ``llmgw_cost_usd_total``,
-    ``llmgw_provider_latency_milliseconds`` (histogram). Attributes never include prompts or keys.
+    ``llmgw_provider_latency_milliseconds`` (histogram; on cache hits, the lookup time),
+    ``llmgw_cache_tokens_saved_total`` and ``llmgw_cache_cost_saved_USD_total`` (cache hits),
+    ``llmgw_cache_verifier_cost_USD_total`` (semantic-candidate checks).
+    Attributes never include prompts or keys.
     """
 
     def __init__(self, meter: Meter) -> None:
@@ -125,12 +128,21 @@ class OtelUsageMetrics:
         self._cost = meter.create_counter(
             "llmgw.cost", unit="USD", description="Cost at list price"
         )
+        self._tokens_saved = meter.create_counter(
+            "llmgw.cache.tokens_saved", unit="{token}", description="Tokens served from the cache"
+        )
+        self._cost_saved = meter.create_counter(
+            "llmgw.cache.cost_saved", unit="USD", description="List-price cost avoided by the cache"
+        )
+        self._verifier_cost = meter.create_counter(
+            "llmgw.cache.verifier_cost", unit="USD", description="Cost of semantic-hit checks"
+        )
         self._latency = meter.create_histogram(
             "llmgw.provider.latency", unit="ms", description="Time waiting for the provider"
         )
 
     async def record(self, record: UsageRecord) -> None:
-        """Add one request to the counters and the latency histogram.
+        """Add one request to the counters, the latency histogram and the cache savings.
 
         Args:
             record: The usage record to export.
@@ -142,6 +154,7 @@ class OtelUsageMetrics:
             "model": record.model,
             "status_code": record.status_code,
             "cache_status": record.cache_status,
+            "cache_kind": record.cache_kind or "none",
         }
         self._requests.add(1, attrs)
         self._tokens.add(record.prompt_tokens, attrs | {"type": "prompt"})
@@ -149,3 +162,9 @@ class OtelUsageMetrics:
         if record.cost_usd is not None:
             self._cost.add(float(record.cost_usd), attrs)
         self._latency.record(record.latency_ms, attrs)
+        if record.tokens_saved:
+            self._tokens_saved.add(record.tokens_saved, attrs)
+        if record.cost_saved_usd is not None:
+            self._cost_saved.add(float(record.cost_saved_usd), attrs)
+        if record.verifier_cost_usd is not None:
+            self._verifier_cost.add(float(record.verifier_cost_usd), attrs)

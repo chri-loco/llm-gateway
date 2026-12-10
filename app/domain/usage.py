@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.cache import CacheKind
+
 CacheStatus = Literal["bypass", "hit", "miss"]
 
 
@@ -41,9 +43,15 @@ class UsageRecord(BaseModel):
         status_code: HTTP status returned to the client.
         prompt_tokens: Input tokens billed.
         completion_tokens: Output tokens billed.
-        cost_usd: Cost at list price; None if the model has no known price.
-        latency_ms: Time spent waiting for the provider.
-        cache_status: ``bypass`` until the cache exists (M2).
+        cost_usd: Cost at list price; None if the model has no known price. Zero on cache hits.
+        latency_ms: Time spent waiting for the provider, or for the cache on a hit.
+        cache_status: ``hit``, ``miss``, or ``bypass`` (not cacheable, disabled, or opted out).
+        cache_kind: ``exact`` or ``semantic`` on hits, else None.
+        cache_similarity: Cosine similarity of a semantic hit (1.0 for exact hits), else None.
+        tokens_saved: Tokens of the cached answer that the provider did not have to produce again.
+        cost_saved_usd: List-price cost of those tokens; None if the model has no known price.
+        verifier_tokens: Tokens spent verifying a semantic candidate (hit or rejected).
+        verifier_cost_usd: Their list-price cost; None if no verification ran or no known price.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -61,3 +69,9 @@ class UsageRecord(BaseModel):
     cost_usd: Decimal | None
     latency_ms: float = Field(ge=0)
     cache_status: CacheStatus = "bypass"
+    cache_kind: CacheKind | None = None
+    cache_similarity: float | None = None
+    tokens_saved: int = Field(default=0, ge=0)
+    cost_saved_usd: Decimal | None = None
+    verifier_tokens: int = Field(default=0, ge=0)
+    verifier_cost_usd: Decimal | None = None

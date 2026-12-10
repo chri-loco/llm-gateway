@@ -1,0 +1,60 @@
+{"cached": "What is the capital of France?", "query": "Which city is the capital of France?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How do I reset my password?", "query": "I forgot my password, how can I reset it?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How many days are in a leap year?", "query": "How many days does a leap year have?", "same_answer": true, "category": "paraphrase"}
+{"cached": "Who wrote Pride and Prejudice?", "query": "Who is the author of Pride and Prejudice?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the boiling point of water at sea level?", "query": "At sea level, at what temperature does water boil?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How do I reverse a list in Python?", "query": "What's the way to reverse a Python list?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What does HTTP status code 404 mean?", "query": "What is the meaning of an HTTP 404 error?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How can I cancel my subscription?", "query": "What are the steps to cancel my subscription?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the speed of light in a vacuum?", "query": "How fast does light travel in a vacuum?", "same_answer": true, "category": "paraphrase"}
+{"cached": "Convert 10 kilometers to miles.", "query": "How many miles is 10 kilometers?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the largest planet in the solar system?", "query": "Which planet in our solar system is the biggest?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How do I create a new git branch?", "query": "What command creates a new branch in git?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is photosynthesis?", "query": "Can you explain what photosynthesis is?", "same_answer": true, "category": "paraphrase"}
+{"cached": "When did World War II end?", "query": "In what year did the Second World War end?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the chemical symbol for gold?", "query": "Which chemical symbol does gold have?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How do I sort a dictionary by value in Python?", "query": "In Python, how can I sort a dict by its values?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What are the opening hours of your support team?", "query": "When is your support team available?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What's the difference between TCP and UDP?", "query": "How do TCP and UDP differ?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How many continents are there?", "query": "What is the number of continents on Earth?", "same_answer": true, "category": "paraphrase"}
+{"cached": "Translate \"good morning\" into Spanish.", "query": "How do you say \"good morning\" in Spanish?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the square root of 144?", "query": "What's the square root of 144?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How do I update my shipping address?", "query": "I need to change my delivery address, how do I do it?", "same_answer": true, "category": "paraphrase"}
+{"cached": "Who painted the Mona Lisa?", "query": "Which artist painted the Mona Lisa?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What does the acronym CPU stand for?", "query": "What is CPU short for?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How long should I boil an egg for a soft yolk?", "query": "For a soft-boiled egg, how many minutes do I boil it?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the tallest mountain in the world?", "query": "Which mountain is the highest on Earth?", "same_answer": true, "category": "paraphrase"}
+{"cached": "How do I exit vim?", "query": "What's the command to quit the vim editor?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the time complexity of binary search?", "query": "What's the Big-O running time of binary search?", "same_answer": true, "category": "paraphrase"}
+{"cached": "Will my refund go back to my original payment method?", "query": "Is the refund returned to the card I paid with?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What year did the first person land on the Moon?", "query": "When did humans first land on the Moon?", "same_answer": true, "category": "paraphrase"}
+{"cached": "What is the capital of Austria?", "query": "What is the capital of Australia?", "same_answer": false, "category": "entity"}
+{"cached": "How do I reset my password?", "query": "How do I change my username?", "same_answer": false, "category": "intent"}
+{"cached": "How many days are in a leap year?", "query": "How many days are in a non-leap year?", "same_answer": false, "category": "negation"}
+{"cached": "Who wrote Pride and Prejudice?", "query": "Who wrote War and Peace?", "same_answer": false, "category": "entity"}
+{"cached": "What is the boiling point of water at sea level?", "query": "What is the freezing point of water at sea level?", "same_answer": false, "category": "attribute"}
+{"cached": "How do I reverse a list in Python?", "query": "How do I reverse a list in JavaScript?", "same_answer": false, "category": "entity"}
+{"cached": "What does HTTP status code 404 mean?", "query": "What does HTTP status code 403 mean?", "same_answer": false, "category": "number"}
+{"cached": "How can I cancel my subscription?", "query": "How can I upgrade my subscription?", "same_answer": false, "category": "intent"}
+{"cached": "Convert 10 kilometers to miles.", "query": "Convert 10 miles to kilometers.", "same_answer": false, "category": "direction"}
+{"cached": "Convert 25 kilometers to miles.", "query": "Convert 52 kilometers to miles.", "same_answer": false, "category": "number"}
+{"cached": "What is the largest planet in the solar system?", "query": "What is the smallest planet in the solar system?", "same_answer": false, "category": "antonym"}
+{"cached": "How do I create a new git branch?", "query": "How do I delete a git branch?", "same_answer": false, "category": "intent"}
+{"cached": "When did World War II end?", "query": "When did World War I end?", "same_answer": false, "category": "number"}
+{"cached": "What is the chemical symbol for gold?", "query": "What is the chemical symbol for silver?", "same_answer": false, "category": "entity"}
+{"cached": "How do I sort a dictionary by value in Python?", "query": "How do I sort a dictionary by key in Python?", "same_answer": false, "category": "attribute"}
+{"cached": "What's the difference between TCP and UDP?", "query": "What's the difference between HTTP and HTTPS?", "same_answer": false, "category": "entity"}
+{"cached": "Translate \"good morning\" into Spanish.", "query": "Translate \"good morning\" into French.", "same_answer": false, "category": "entity"}
+{"cached": "What is the square root of 144?", "query": "What is the square root of 169?", "same_answer": false, "category": "number"}
+{"cached": "Who painted the Mona Lisa?", "query": "Who painted The Starry Night?", "same_answer": false, "category": "entity"}
+{"cached": "What is the tallest mountain in the world?", "query": "What is the tallest mountain in Europe?", "same_answer": false, "category": "scope"}
+{"cached": "Will my refund go back to my original payment method?", "query": "How many days does a refund take to arrive?", "same_answer": false, "category": "intent"}
+{"cached": "What year did the first person land on the Moon?", "query": "What year did the last person walk on the Moon?", "same_answer": false, "category": "antonym"}
+{"cached": "What is 15% of 200?", "query": "What is 15% of 300?", "same_answer": false, "category": "number"}
+{"cached": "What is the currency of Sweden?", "query": "What is the currency of Switzerland?", "same_answer": false, "category": "entity"}
+{"cached": "How do I install Python on Windows?", "query": "How do I uninstall Python on Windows?", "same_answer": false, "category": "negation"}
+{"cached": "What time zone is New York in?", "query": "What time zone is Los Angeles in?", "same_answer": false, "category": "entity"}
+{"cached": "What is the time complexity of binary search?", "query": "What is the time complexity of linear search?", "same_answer": false, "category": "attribute"}
+{"cached": "How many legs does a spider have?", "query": "How many legs does an insect have?", "same_answer": false, "category": "entity"}
+{"cached": "Who was the first president of the United States?", "query": "Who was the second president of the United States?", "same_answer": false, "category": "number"}
+{"cached": "Can I return an item after 30 days?", "query": "Can I return an item within 30 days?", "same_answer": false, "category": "negation"}

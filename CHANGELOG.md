@@ -35,6 +35,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   prefix, never prints it.
 - `make test-integration`: tests against the real Postgres.
 - `CLAUDE.md` continuous mode: Claude works through the whole roadmap milestone after milestone without stopping to ask.
+- M2 response cache on Redis Stack: exact layer plus a semantic layer (local fastembed
+  `bge-small-en-v1.5` embeddings, KNN filtered by tenant/model/parameter scope). Every semantic
+  candidate is confirmed by an LLM verifier (`gpt-oss-20b`) before it is served; Redis, embedding
+  and verifier failures degrade to a provider call.
+- M2 `X-LLMGW-Cache` response header (`hit-exact`, `hit-semantic`, `miss`, `bypass`) and
+  `X-LLMGW-Cache-Similarity`; request header `X-LLMGW-Cache: bypass`.
+- M2 ledger columns `cache_kind`, `cache_similarity`, `tokens_saved`, `cost_saved_usd`,
+  `verifier_tokens`, `verifier_cost_usd` (migration `0002`); metrics `llmgw_cache_tokens_saved_total`,
+  `llmgw_cache_cost_saved_USD_total`, `llmgw_cache_verifier_cost_USD_total`; `llmgw.cache.*` span attributes.
+- M2 `scripts/eval_semantic_cache.py` with 60 labeled pairs (`evals/`): threshold sweep for
+  similarity-only vs verified, truth from labels and from an LLM judge (`gpt-oss-120b`).
 
 ### Changed
 
@@ -45,3 +56,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   `grafana/otel-lgtm:0.42.0`, `ollama/ollama:0.40.21`.
 - Observability healthcheck: `start_period` 240 s, since the first boot downloads Grafana plugins (~3-4 min).
 - CI actions moved to Node 24 runtimes: `actions/checkout@v7`, `astral-sh/setup-uv@v10.4.2`.
+- CI runs the integration tests too, against Redis Stack and Postgres service containers, after
+  `alembic upgrade head` and `alembic check`; the embedding model is cached between runs.

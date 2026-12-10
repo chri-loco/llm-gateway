@@ -21,9 +21,24 @@ Precedence: real environment variable > `.env` > default.
 | `LLMGW_USAGE_LEDGER_ENABLED` | `true` | Write one row per request to Postgres |
 | `LLMGW_POSTGRES_HOST` | `127.0.0.1` | Ledger host |
 | `LLMGW_POSTGRES_PORT` | `5432` | Ledger port |
+| `LLMGW_CACHE_ENABLED` | `true` | Serve repeated requests from Redis (exact cache); see [features/cache.md](features/cache.md) |
+| `LLMGW_CACHE_TTL_S` | `86400` | Lifetime of every cached answer, seconds (> 0) |
+| `LLMGW_REDIS_HOST` | `127.0.0.1` | Redis Stack host |
+| `LLMGW_REDIS_PORT` | `6379` | Redis Stack port |
+| `LLMGW_SEMANTIC_CACHE_ENABLED` | `true` | Also serve verified answers to similar requests (needs the cache) |
+| `LLMGW_SEMANTIC_MIN_SIMILARITY` | `0.86` | Cosine similarity a cached request needs to become a candidate (0 < x ≤ 1); chosen by `scripts/eval_semantic_cache.py` |
+| `LLMGW_SEMANTIC_VERIFIER_MODEL` | `openai/gpt-oss-20b` | Model that confirms a candidate before it is served |
+| `LLMGW_SEMANTIC_MAX_CHARS` | `2000` | Longer request texts skip the semantic cache (the embedding model truncates at 512 tokens) |
+| `LLMGW_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | fastembed model, run locally on CPU |
+| `LLMGW_EMBEDDING_DIMENSIONS` | `384` | Vector length of that model; fixed in the Redis index schema |
+| `LLMGW_EMBEDDING_CACHE_DIR` | `.cache/fastembed` | Where model weights are downloaded (gitignored) |
 | `LLMGW_OTEL_ENABLED` | `false` (`.env.example`: `true`) | Export traces and metrics over OTLP/HTTP |
 | `LLMGW_OTEL_ENDPOINT` | `http://127.0.0.1:4318` | OTLP/HTTP collector root |
 | `LLMGW_OTEL_SERVICE_NAME` | `llm-gateway` | `service.name` of traces and metrics |
+
+The Redis password is not duplicated either: the gateway reads the compose variable
+`REDIS_PASSWORD`. Changing `LLMGW_EMBEDDING_MODEL` or `LLMGW_EMBEDDING_DIMENSIONS` needs a fresh
+index: `FT.DROPINDEX llmgw-semantic DD` in Redis, then restart the gateway.
 
 The ledger user, password and database are **not** duplicated: the gateway reads the compose
 variables `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and URL-encodes them into

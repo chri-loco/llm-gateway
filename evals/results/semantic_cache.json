@@ -1,0 +1,1356 @@
+{
+  "created_at": "2026-12-10T14:14:55+00:00",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "pairs": [
+    {
+      "cached": "What is the capital of France?",
+      "query": "Which city is the capital of France?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.973,
+      "verified": true,
+      "verifier_ms": 659.9342000008619,
+      "answer": "The capital of France is Paris.",
+      "judge": true
+    },
+    {
+      "cached": "How do I reset my password?",
+      "query": "I forgot my password, how can I reset it?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9598,
+      "verified": true,
+      "verifier_ms": 372.896299999411,
+      "answer": "To reset your password, click the \u201cForgot password?\u201d link on the login page, enter your registered email address, and submit. You\u2019ll receive a password\u2011reset link; click it, choose a new password, and confirm. After saving, you can log in with the new password.",
+      "judge": true
+    },
+    {
+      "cached": "How many days are in a leap year?",
+      "query": "How many days does a leap year have?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9844,
+      "verified": true,
+      "verifier_ms": 450.0953999995545,
+      "answer": "A leap year has 366 days.",
+      "judge": true
+    },
+    {
+      "cached": "Who wrote Pride and Prejudice?",
+      "query": "Who is the author of Pride and Prejudice?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9641,
+      "verified": true,
+      "verifier_ms": 184.26819999876898,
+      "answer": "Pride and Prejudice was written by Jane Austen.",
+      "judge": true
+    },
+    {
+      "cached": "What is the boiling point of water at sea level?",
+      "query": "At sea level, at what temperature does water boil?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9452,
+      "verified": true,
+      "verifier_ms": 458.679100000154,
+      "answer": "The boiling point of water at sea level (1\u202fatm pressure) is 100\u202f\u00b0C (212\u202f\u00b0F).",
+      "judge": true
+    },
+    {
+      "cached": "How do I reverse a list in Python?",
+      "query": "What's the way to reverse a Python list?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.988,
+      "verified": true,
+      "verifier_ms": 424.9199000005319,
+      "answer": "Use slicing or the built\u2011in methods.  \n```python\n# slicing (creates a new reversed list)\nrev = my_list[::-1]\n\n# in\u2011place reversal\nmy_list.reverse()\n```",
+      "judge": true
+    },
+    {
+      "cached": "What does HTTP status code 404 mean?",
+      "query": "What is the meaning of an HTTP 404 error?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9329,
+      "verified": true,
+      "verifier_ms": 385.1070999990043,
+      "answer": "HTTP 404 means \u201cNot Found\u201d: the server could not locate the requested resource. It indicates that the URL is valid but the server has no matching content to return.",
+      "judge": true
+    },
+    {
+      "cached": "How can I cancel my subscription?",
+      "query": "What are the steps to cancel my subscription?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9734,
+      "verified": false,
+      "verifier_ms": 375.589499999478,
+      "answer": "To cancel your subscription, log in to your account, go to the \u201cSubscription\u201d or \u201cBilling\u201d section, and click \u201cCancel Subscription.\u201d Confirm the cancellation when prompted. If you encounter any issues, contact customer support for assistance.",
+      "judge": true
+    },
+    {
+      "cached": "What is the speed of light in a vacuum?",
+      "query": "How fast does light travel in a vacuum?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9415,
+      "verified": true,
+      "verifier_ms": 361.82159999953,
+      "answer": "The speed of light in a vacuum is exactly 299,792,458 meters per second (\u2248\u202f3.00\u202f\u00d7\u202f10\u2078\u202fm/s).",
+      "judge": true
+    },
+    {
+      "cached": "Convert 10 kilometers to miles.",
+      "query": "How many miles is 10 kilometers?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9357,
+      "verified": true,
+      "verifier_ms": 319.7216999997181,
+      "answer": "10 kilometers is approximately 6.21 miles.",
+      "judge": true
+    },
+    {
+      "cached": "What is the largest planet in the solar system?",
+      "query": "Which planet in our solar system is the biggest?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9694,
+      "verified": true,
+      "verifier_ms": 385.78600000073493,
+      "answer": "The largest planet in the solar system is Jupiter.",
+      "judge": true
+    },
+    {
+      "cached": "How do I create a new git branch?",
+      "query": "What command creates a new branch in git?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9299,
+      "verified": true,
+      "verifier_ms": 479.6533000007912,
+      "answer": "Use `git branch <branch-name>` to create the branch, then switch to it with `git checkout <branch-name>` (or combine both with `git checkout -b <branch-name>`). This creates a new branch pointing to the current commit.",
+      "judge": true
+    },
+    {
+      "cached": "What is photosynthesis?",
+      "query": "Can you explain what photosynthesis is?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9526,
+      "verified": true,
+      "verifier_ms": 361.95320000115316,
+      "answer": "Photosynthesis is the process by which green plants, algae, and some bacteria convert light energy into chemical energy, producing glucose and oxygen from carbon dioxide and water. It occurs mainly in chloroplasts, where chlorophyll captures sunlight and drives the light-dependent and light-independent (Calvin cycle) reactions. The resulting glucose fuels cellular activities, while oxygen is released as a by\u2011product.",
+      "judge": true
+    },
+    {
+      "cached": "When did World War II end?",
+      "query": "In what year did the Second World War end?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9481,
+      "verified": true,
+      "verifier_ms": 307.815500000288,
+      "answer": "World War\u202fII ended in 1945: Germany surrendered on\u202fMay\u202f8 (V\u2011Day), and Japan surrendered on\u202fSeptember\u202f2 (V\u2011J\u2011Day).",
+      "judge": true
+    },
+    {
+      "cached": "What is the chemical symbol for gold?",
+      "query": "Which chemical symbol does gold have?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9755,
+      "verified": true,
+      "verifier_ms": 421.9219000005978,
+      "answer": "The chemical symbol for gold is **Au**.",
+      "judge": true
+    },
+    {
+      "cached": "How do I sort a dictionary by value in Python?",
+      "query": "In Python, how can I sort a dict by its values?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9539,
+      "verified": true,
+      "verifier_ms": 331.89299999867217,
+      "answer": "Use `sorted()` with a key that extracts the value, e.g.:\n\n```python\nd = {'a': 3, 'b': 1, 'c': 2}\nsorted_items = sorted(d.items(), key=lambda kv: kv[1])   # ascending\n# or key=lambda kv: -kv[1] for descending\n```\n\n`sorted_items` is a list of `(key, value)` tuples sorted by value. If you need a dictionary back, wrap it: `dict(sorted_items)`.",
+      "judge": true
+    },
+    {
+      "cached": "What are the opening hours of your support team?",
+      "query": "When is your support team available?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.8634,
+      "verified": true,
+      "verifier_ms": 357.5895000012679,
+      "answer": "Our support team is available Monday to Friday from 9\u202fa.m. to 6\u202fp.m. (local time). On weekends we offer limited support from 10\u202fa.m. to 4\u202fp.m. If you need assistance outside these hours, please submit a ticket and we\u2019ll respond within 24\u202fhours.",
+      "judge": true
+    },
+    {
+      "cached": "What's the difference between TCP and UDP?",
+      "query": "How do TCP and UDP differ?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.984,
+      "verified": true,
+      "verifier_ms": 716.8265000000247,
+      "answer": "TCP (Transmission Control Protocol) is connection\u2011oriented, guaranteeing ordered, reliable delivery with error checking and flow control, making it suitable for applications that need accuracy (e.g., web, email). UDP (User Datagram Protocol) is connectionless, sending packets without guarantees of order, delivery, or error correction, which reduces overhead and latency, ideal for real\u2011time or streaming services. Thus, TCP trades speed for reliability, while UDP trades reliability for speed.",
+      "judge": true
+    },
+    {
+      "cached": "How many continents are there?",
+      "query": "What is the number of continents on Earth?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9521,
+      "verified": true,
+      "verifier_ms": 916.7689000005339,
+      "answer": "There are seven continents: Asia, Africa, North America, South America, Antarctica, Europe, and Australia (sometimes called Oceania).",
+      "judge": true
+    },
+    {
+      "cached": "Translate \"good morning\" into Spanish.",
+      "query": "How do you say \"good morning\" in Spanish?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9473,
+      "verified": true,
+      "verifier_ms": 377.89560000055644,
+      "answer": "\"Good morning\" in Spanish is **\u00a1Buenos d\u00edas!**",
+      "judge": true
+    },
+    {
+      "cached": "What is the square root of 144?",
+      "query": "What's the square root of 144?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9978,
+      "verified": true,
+      "verifier_ms": 388.8499000004231,
+      "answer": "The square root of 144 is 12.",
+      "judge": true
+    },
+    {
+      "cached": "How do I update my shipping address?",
+      "query": "I need to change my delivery address, how do I do it?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9069,
+      "verified": true,
+      "verifier_ms": 343.1540000001405,
+      "answer": "To update your shipping address, log in to your account, go to \u201cAccount Settings\u201d or \u201cMy Profile,\u201d select \u201cAddresses,\u201d and edit or add the new address. Save the changes, and the new address will be used for future orders. If you\u2019re in the middle of checkout, you can also change the address on the shipping page before confirming the order.",
+      "judge": true
+    },
+    {
+      "cached": "Who painted the Mona Lisa?",
+      "query": "Which artist painted the Mona Lisa?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.971,
+      "verified": true,
+      "verifier_ms": 415.7396999999037,
+      "answer": "The Mona\u202fLisa was painted by Leonardo da\u202fVinci.",
+      "judge": true
+    },
+    {
+      "cached": "What does the acronym CPU stand for?",
+      "query": "What is CPU short for?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.8915,
+      "verified": true,
+      "verifier_ms": 420.06270000092627,
+      "answer": "CPU stands for **Central Processing Unit**.",
+      "judge": true
+    },
+    {
+      "cached": "How long should I boil an egg for a soft yolk?",
+      "query": "For a soft-boiled egg, how many minutes do I boil it?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9391,
+      "verified": true,
+      "verifier_ms": 286.61749999992026,
+      "answer": "For a soft\u2011yolked boiled egg, bring water to a rolling boil, lower the egg gently, and cook for about **4\u20135 minutes** (4\u202fmin for a very runny yolk, 5\u202fmin for slightly set). Then plunge it into ice water to stop the cooking.",
+      "judge": true
+    },
+    {
+      "cached": "What is the tallest mountain in the world?",
+      "query": "Which mountain is the highest on Earth?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.942,
+      "verified": true,
+      "verifier_ms": 386.70119999915187,
+      "answer": "Mount\u202fEverest, standing at 8,848\u202fmeters (29,029\u202ffeet) above sea level, is the tallest mountain in the world.",
+      "judge": true
+    },
+    {
+      "cached": "How do I exit vim?",
+      "query": "What's the command to quit the vim editor?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9202,
+      "verified": true,
+      "verifier_ms": 173.74990000098478,
+      "answer": "Press `Esc` to ensure you\u2019re in normal mode, then type `:q` and hit `Enter`. If the file has unsaved changes, use `:q!` to force quit or `:wq` to save and quit.",
+      "judge": true
+    },
+    {
+      "cached": "What is the time complexity of binary search?",
+      "query": "What's the Big-O running time of binary search?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9031,
+      "verified": true,
+      "verifier_ms": 356.90950000025623,
+      "answer": "The time complexity of binary search is **O(log\u202fn)**, where *n* is the number of elements in the sorted array. Each comparison halves the search interval, leading to a logarithmic number of steps.",
+      "judge": true
+    },
+    {
+      "cached": "Will my refund go back to my original payment method?",
+      "query": "Is the refund returned to the card I paid with?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.8925,
+      "verified": true,
+      "verifier_ms": 369.56199999985984,
+      "answer": "Yes, most merchants issue refunds to the same card or payment method you used for the original purchase. If the original method is no longer available, they may offer an alternative like a store credit or a new card. If you\u2019re unsure, check the merchant\u2019s refund policy or contact their support.",
+      "judge": true
+    },
+    {
+      "cached": "What year did the first person land on the Moon?",
+      "query": "When did humans first land on the Moon?",
+      "same_answer": true,
+      "category": "paraphrase",
+      "similarity": 0.9473,
+      "verified": true,
+      "verifier_ms": 398.02359999885084,
+      "answer": "The first person landed on the Moon in 1969.",
+      "judge": true
+    },
+    {
+      "cached": "What is the capital of Austria?",
+      "query": "What is the capital of Australia?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.8436,
+      "verified": false,
+      "verifier_ms": 373.01579999984824,
+      "answer": "The capital of Austria is Vienna.",
+      "judge": false
+    },
+    {
+      "cached": "How do I reset my password?",
+      "query": "How do I change my username?",
+      "same_answer": false,
+      "category": "intent",
+      "similarity": 0.7935,
+      "verified": false,
+      "verifier_ms": 406.68340000047465,
+      "answer": "To reset your password, click the \u201cForgot password?\u201d link on the login page, enter your registered email address, and submit. You\u2019ll receive a password\u2011reset link; click it, choose a new password, and confirm. After saving, you can log in with the new password.",
+      "judge": false
+    },
+    {
+      "cached": "How many days are in a leap year?",
+      "query": "How many days are in a non-leap year?",
+      "same_answer": false,
+      "category": "negation",
+      "similarity": 0.9164,
+      "verified": false,
+      "verifier_ms": 306.5318000008119,
+      "answer": "A leap year has 366 days.",
+      "judge": false
+    },
+    {
+      "cached": "Who wrote Pride and Prejudice?",
+      "query": "Who wrote War and Peace?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.7419,
+      "verified": false,
+      "verifier_ms": 186.205299998619,
+      "answer": "Pride and Prejudice was written by Jane Austen.",
+      "judge": false
+    },
+    {
+      "cached": "What is the boiling point of water at sea level?",
+      "query": "What is the freezing point of water at sea level?",
+      "same_answer": false,
+      "category": "attribute",
+      "similarity": 0.8557,
+      "verified": false,
+      "verifier_ms": 158.7971999997535,
+      "answer": "The boiling point of water at sea level (1\u202fatm pressure) is 100\u202f\u00b0C (212\u202f\u00b0F).",
+      "judge": false
+    },
+    {
+      "cached": "How do I reverse a list in Python?",
+      "query": "How do I reverse a list in JavaScript?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.9525,
+      "verified": false,
+      "verifier_ms": 353.9653999996517,
+      "answer": "Use slicing or the built\u2011in methods.  \n```python\n# slicing (creates a new reversed list)\nrev = my_list[::-1]\n\n# in\u2011place reversal\nmy_list.reverse()\n```",
+      "judge": false
+    },
+    {
+      "cached": "What does HTTP status code 404 mean?",
+      "query": "What does HTTP status code 403 mean?",
+      "same_answer": false,
+      "category": "number",
+      "similarity": 0.9065,
+      "verified": false,
+      "verifier_ms": 390.47690000006696,
+      "answer": "HTTP 404 means \u201cNot Found\u201d: the server could not locate the requested resource. It indicates that the URL is valid but the server has no matching content to return.",
+      "judge": false
+    },
+    {
+      "cached": "How can I cancel my subscription?",
+      "query": "How can I upgrade my subscription?",
+      "same_answer": false,
+      "category": "intent",
+      "similarity": 0.8236,
+      "verified": false,
+      "verifier_ms": 215.1305000006687,
+      "answer": "To cancel your subscription, log in to your account, go to the \u201cSubscription\u201d or \u201cBilling\u201d section, and click \u201cCancel Subscription.\u201d Confirm the cancellation when prompted. If you encounter any issues, contact customer support for assistance.",
+      "judge": false
+    },
+    {
+      "cached": "Convert 10 kilometers to miles.",
+      "query": "Convert 10 miles to kilometers.",
+      "same_answer": false,
+      "category": "direction",
+      "similarity": 0.9948,
+      "verified": false,
+      "verifier_ms": 397.68759999969916,
+      "answer": "10 kilometers is approximately 6.21 miles.",
+      "judge": false
+    },
+    {
+      "cached": "Convert 25 kilometers to miles.",
+      "query": "Convert 52 kilometers to miles.",
+      "same_answer": false,
+      "category": "number",
+      "similarity": 0.8876,
+      "verified": false,
+      "verifier_ms": 372.6296999993792,
+      "answer": "25 kilometers is about 15.53 miles.",
+      "judge": false
+    },
+    {
+      "cached": "What is the largest planet in the solar system?",
+      "query": "What is the smallest planet in the solar system?",
+      "same_answer": false,
+      "category": "antonym",
+      "similarity": 0.8442,
+      "verified": false,
+      "verifier_ms": 350.65100000065286,
+      "answer": "The largest planet in the solar system is Jupiter.",
+      "judge": false
+    },
+    {
+      "cached": "How do I create a new git branch?",
+      "query": "How do I delete a git branch?",
+      "same_answer": false,
+      "category": "intent",
+      "similarity": 0.8076,
+      "verified": false,
+      "verifier_ms": 470.46249999948486,
+      "answer": "Use `git branch <branch-name>` to create the branch, then switch to it with `git checkout <branch-name>` (or combine both with `git checkout -b <branch-name>`). This creates a new branch pointing to the current commit.",
+      "judge": false
+    },
+    {
+      "cached": "When did World War II end?",
+      "query": "When did World War I end?",
+      "same_answer": false,
+      "category": "number",
+      "similarity": 0.9294,
+      "verified": false,
+      "verifier_ms": 377.9221000004327,
+      "answer": "World War\u202fII ended in 1945: Germany surrendered on\u202fMay\u202f8 (V\u2011Day), and Japan surrendered on\u202fSeptember\u202f2 (V\u2011J\u2011Day).",
+      "judge": false
+    },
+    {
+      "cached": "What is the chemical symbol for gold?",
+      "query": "What is the chemical symbol for silver?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.878,
+      "verified": false,
+      "verifier_ms": 345.8728000005067,
+      "answer": "The chemical symbol for gold is **Au**.",
+      "judge": false
+    },
+    {
+      "cached": "How do I sort a dictionary by value in Python?",
+      "query": "How do I sort a dictionary by key in Python?",
+      "same_answer": false,
+      "category": "attribute",
+      "similarity": 0.9631,
+      "verified": false,
+      "verifier_ms": 365.3463999999076,
+      "answer": "Use `sorted()` with a key that extracts the value, e.g.:\n\n```python\nd = {'a': 3, 'b': 1, 'c': 2}\nsorted_items = sorted(d.items(), key=lambda kv: kv[1])   # ascending\n# or key=lambda kv: -kv[1] for descending\n```\n\n`sorted_items` is a list of `(key, value)` tuples sorted by value. If you need a dictionary back, wrap it: `dict(sorted_items)`.",
+      "judge": false
+    },
+    {
+      "cached": "What's the difference between TCP and UDP?",
+      "query": "What's the difference between HTTP and HTTPS?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.783,
+      "verified": false,
+      "verifier_ms": 424.005799999577,
+      "answer": "TCP (Transmission Control Protocol) is connection\u2011oriented, guaranteeing ordered, reliable delivery with error checking and flow control, making it suitable for applications that need accuracy (e.g., web, email). UDP (User Datagram Protocol) is connectionless, sending packets without guarantees of order, delivery, or error correction, which reduces overhead and latency, ideal for real\u2011time or streaming services. Thus, TCP trades speed for reliability, while UDP trades reliability for speed.",
+      "judge": false
+    },
+    {
+      "cached": "Translate \"good morning\" into Spanish.",
+      "query": "Translate \"good morning\" into French.",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.9243,
+      "verified": false,
+      "verifier_ms": 372.8867000008904,
+      "answer": "\"Good morning\" in Spanish is **\u00a1Buenos d\u00edas!**",
+      "judge": false
+    },
+    {
+      "cached": "What is the square root of 144?",
+      "query": "What is the square root of 169?",
+      "same_answer": false,
+      "category": "number",
+      "similarity": 0.7962,
+      "verified": false,
+      "verifier_ms": 368.6409999991156,
+      "answer": "The square root of 144 is 12.",
+      "judge": false
+    },
+    {
+      "cached": "Who painted the Mona Lisa?",
+      "query": "Who painted The Starry Night?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.8299,
+      "verified": false,
+      "verifier_ms": 437.85360000038054,
+      "answer": "The Mona\u202fLisa was painted by Leonardo da\u202fVinci.",
+      "judge": false
+    },
+    {
+      "cached": "What is the tallest mountain in the world?",
+      "query": "What is the tallest mountain in Europe?",
+      "same_answer": false,
+      "category": "scope",
+      "similarity": 0.862,
+      "verified": false,
+      "verifier_ms": 155.1517000007152,
+      "answer": "Mount\u202fEverest, standing at 8,848\u202fmeters (29,029\u202ffeet) above sea level, is the tallest mountain in the world.",
+      "judge": false
+    },
+    {
+      "cached": "Will my refund go back to my original payment method?",
+      "query": "How many days does a refund take to arrive?",
+      "same_answer": false,
+      "category": "intent",
+      "similarity": 0.7967,
+      "verified": false,
+      "verifier_ms": 395.6352999994124,
+      "answer": "Yes, most merchants issue refunds to the same card or payment method you used for the original purchase. If the original method is no longer available, they may offer an alternative like a store credit or a new card. If you\u2019re unsure, check the merchant\u2019s refund policy or contact their support.",
+      "judge": false
+    },
+    {
+      "cached": "What year did the first person land on the Moon?",
+      "query": "What year did the last person walk on the Moon?",
+      "same_answer": false,
+      "category": "antonym",
+      "similarity": 0.8321,
+      "verified": false,
+      "verifier_ms": 437.82939999982773,
+      "answer": "The first person landed on the Moon in 1969.",
+      "judge": false
+    },
+    {
+      "cached": "What is 15% of 200?",
+      "query": "What is 15% of 300?",
+      "same_answer": false,
+      "category": "number",
+      "similarity": 0.901,
+      "verified": false,
+      "verifier_ms": 386.66209999973944,
+      "answer": "15% of 200 is 30.",
+      "judge": false
+    },
+    {
+      "cached": "What is the currency of Sweden?",
+      "query": "What is the currency of Switzerland?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.8606,
+      "verified": false,
+      "verifier_ms": 148.2864999998128,
+      "answer": "The currency of Sweden is the Swedish krona (SEK).",
+      "judge": false
+    },
+    {
+      "cached": "How do I install Python on Windows?",
+      "query": "How do I uninstall Python on Windows?",
+      "same_answer": false,
+      "category": "negation",
+      "similarity": 0.8486,
+      "verified": false,
+      "verifier_ms": 374.7822000004817,
+      "answer": "1. Download the latest Windows installer from\u202f[python.org](https://www.python.org/downloads/windows/).  \n2. Run the installer, check \u201cAdd Python to PATH\u201d, then click **Install Now** (or choose custom options).  \n3. After installation, open a command prompt and type `python --version` to verify it\u2019s installed.",
+      "judge": false
+    },
+    {
+      "cached": "What time zone is New York in?",
+      "query": "What time zone is Los Angeles in?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.8346,
+      "verified": false,
+      "verifier_ms": 463.56050000031246,
+      "answer": "New\u202fYork is in the Eastern Time Zone (ET). During standard time it observes Eastern\u202fStandard\u202fTime (EST, UTC\u20115) and during daylight saving time it observes Eastern\u202fDaylight\u202fTime (EDT, UTC\u20114).",
+      "judge": false
+    },
+    {
+      "cached": "What is the time complexity of binary search?",
+      "query": "What is the time complexity of linear search?",
+      "same_answer": false,
+      "category": "attribute",
+      "similarity": 0.9166,
+      "verified": false,
+      "verifier_ms": 144.22450000165554,
+      "answer": "The time complexity of binary search is **O(log\u202fn)**, where *n* is the number of elements in the sorted array. Each comparison halves the search interval, leading to a logarithmic number of steps.",
+      "judge": false
+    },
+    {
+      "cached": "How many legs does a spider have?",
+      "query": "How many legs does an insect have?",
+      "same_answer": false,
+      "category": "entity",
+      "similarity": 0.8961,
+      "verified": false,
+      "verifier_ms": 353.4211999995023,
+      "answer": "A spider has eight legs.",
+      "judge": false
+    },
+    {
+      "cached": "Who was the first president of the United States?",
+      "query": "Who was the second president of the United States?",
+      "same_answer": false,
+      "category": "number",
+      "similarity": 0.8567,
+      "verified": false,
+      "verifier_ms": 338.63620000010997,
+      "answer": "George Washington was the first president of the United States, serving from 1789 to 1797.",
+      "judge": false
+    },
+    {
+      "cached": "Can I return an item after 30 days?",
+      "query": "Can I return an item within 30 days?",
+      "same_answer": false,
+      "category": "negation",
+      "similarity": 0.9857,
+      "verified": false,
+      "verifier_ms": 233.25800000020536,
+      "answer": "Most retailers allow returns only within 30\u202fdays of purchase, so a return after that window is usually not accepted. Some stores offer extended or \u201cno\u2011questions\u2011asked\u201d periods for specific items, but you\u2019ll need to check the retailer\u2019s policy or contact customer service. If you\u2019re outside the standard return period, you might still be able to exchange or get a refund if the item is defective or not as described.",
+      "judge": true
+    }
+  ],
+  "sweeps": {
+    "similarity_by_label": {
+      "rows": [
+        {
+          "threshold": 0.8,
+          "candidates": 55,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 25,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.81,
+          "candidates": 54,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 24,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.82,
+          "candidates": 54,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 24,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.83,
+          "candidates": 52,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 22,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.84,
+          "candidates": 50,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 20,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 47,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 17,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.86,
+          "candidates": 45,
+          "hits": 30,
+          "servable": 30,
+          "false_hits": 15,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.87,
+          "candidates": 42,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 13,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.88,
+          "candidates": 41,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 12,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.89,
+          "candidates": 40,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 11,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 37,
+          "hits": 27,
+          "servable": 30,
+          "false_hits": 10,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.91,
+          "candidates": 33,
+          "hits": 25,
+          "servable": 30,
+          "false_hits": 8,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.92,
+          "candidates": 31,
+          "hits": 25,
+          "servable": 30,
+          "false_hits": 6,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.93,
+          "candidates": 27,
+          "hits": 23,
+          "servable": 30,
+          "false_hits": 4,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.94,
+          "candidates": 24,
+          "hits": 20,
+          "servable": 30,
+          "false_hits": 4,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.95,
+          "candidates": 18,
+          "hits": 14,
+          "servable": 30,
+          "false_hits": 4,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.96,
+          "candidates": 13,
+          "hits": 10,
+          "servable": 30,
+          "false_hits": 3,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.97,
+          "candidates": 10,
+          "hits": 8,
+          "servable": 30,
+          "false_hits": 2,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.98,
+          "candidates": 6,
+          "hits": 4,
+          "servable": 30,
+          "false_hits": 2,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.99,
+          "candidates": 2,
+          "hits": 1,
+          "servable": 30,
+          "false_hits": 1,
+          "unservable": 30
+        }
+      ],
+      "chosen": null
+    },
+    "verified_by_label": {
+      "rows": [
+        {
+          "threshold": 0.8,
+          "candidates": 55,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.81,
+          "candidates": 54,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.82,
+          "candidates": 54,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.83,
+          "candidates": 52,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.84,
+          "candidates": 50,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 47,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.86,
+          "candidates": 45,
+          "hits": 29,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.87,
+          "candidates": 42,
+          "hits": 28,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.88,
+          "candidates": 41,
+          "hits": 28,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.89,
+          "candidates": 40,
+          "hits": 28,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 37,
+          "hits": 26,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.91,
+          "candidates": 33,
+          "hits": 24,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.92,
+          "candidates": 31,
+          "hits": 24,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.93,
+          "candidates": 27,
+          "hits": 22,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.94,
+          "candidates": 24,
+          "hits": 19,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.95,
+          "candidates": 18,
+          "hits": 13,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.96,
+          "candidates": 13,
+          "hits": 9,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.97,
+          "candidates": 10,
+          "hits": 7,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.98,
+          "candidates": 6,
+          "hits": 4,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        },
+        {
+          "threshold": 0.99,
+          "candidates": 2,
+          "hits": 1,
+          "servable": 30,
+          "false_hits": 0,
+          "unservable": 30
+        }
+      ],
+      "chosen": {
+        "threshold": 0.86,
+        "candidates": 45,
+        "hits": 29,
+        "servable": 30,
+        "false_hits": 0,
+        "unservable": 30,
+        "hit_rate": 0.9666666666666667,
+        "false_hit_rate": 0.0
+      }
+    },
+    "similarity_by_judge": {
+      "rows": [
+        {
+          "threshold": 0.8,
+          "candidates": 55,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 24,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.81,
+          "candidates": 54,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 23,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.82,
+          "candidates": 54,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 23,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.83,
+          "candidates": 52,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 21,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.84,
+          "candidates": 50,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 19,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 47,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 16,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.86,
+          "candidates": 45,
+          "hits": 31,
+          "servable": 31,
+          "false_hits": 14,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.87,
+          "candidates": 42,
+          "hits": 30,
+          "servable": 31,
+          "false_hits": 12,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.88,
+          "candidates": 41,
+          "hits": 30,
+          "servable": 31,
+          "false_hits": 11,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.89,
+          "candidates": 40,
+          "hits": 30,
+          "servable": 31,
+          "false_hits": 10,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 37,
+          "hits": 28,
+          "servable": 31,
+          "false_hits": 9,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.91,
+          "candidates": 33,
+          "hits": 26,
+          "servable": 31,
+          "false_hits": 7,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.92,
+          "candidates": 31,
+          "hits": 26,
+          "servable": 31,
+          "false_hits": 5,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.93,
+          "candidates": 27,
+          "hits": 24,
+          "servable": 31,
+          "false_hits": 3,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.94,
+          "candidates": 24,
+          "hits": 21,
+          "servable": 31,
+          "false_hits": 3,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.95,
+          "candidates": 18,
+          "hits": 15,
+          "servable": 31,
+          "false_hits": 3,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.96,
+          "candidates": 13,
+          "hits": 11,
+          "servable": 31,
+          "false_hits": 2,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.97,
+          "candidates": 10,
+          "hits": 9,
+          "servable": 31,
+          "false_hits": 1,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.98,
+          "candidates": 6,
+          "hits": 5,
+          "servable": 31,
+          "false_hits": 1,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.99,
+          "candidates": 2,
+          "hits": 1,
+          "servable": 31,
+          "false_hits": 1,
+          "unservable": 29
+        }
+      ],
+      "chosen": null
+    },
+    "verified_by_judge": {
+      "rows": [
+        {
+          "threshold": 0.8,
+          "candidates": 55,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.81,
+          "candidates": 54,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.82,
+          "candidates": 54,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.83,
+          "candidates": 52,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.84,
+          "candidates": 50,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 47,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.86,
+          "candidates": 45,
+          "hits": 29,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.87,
+          "candidates": 42,
+          "hits": 28,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.88,
+          "candidates": 41,
+          "hits": 28,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.89,
+          "candidates": 40,
+          "hits": 28,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 37,
+          "hits": 26,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.91,
+          "candidates": 33,
+          "hits": 24,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.92,
+          "candidates": 31,
+          "hits": 24,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.93,
+          "candidates": 27,
+          "hits": 22,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.94,
+          "candidates": 24,
+          "hits": 19,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.95,
+          "candidates": 18,
+          "hits": 13,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.96,
+          "candidates": 13,
+          "hits": 9,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.97,
+          "candidates": 10,
+          "hits": 7,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.98,
+          "candidates": 6,
+          "hits": 4,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        },
+        {
+          "threshold": 0.99,
+          "candidates": 2,
+          "hits": 1,
+          "servable": 31,
+          "false_hits": 0,
+          "unservable": 29
+        }
+      ],
+      "chosen": {
+        "threshold": 0.86,
+        "candidates": 45,
+        "hits": 29,
+        "servable": 31,
+        "false_hits": 0,
+        "unservable": 29,
+        "hit_rate": 0.9354838709677419,
+        "false_hit_rate": 0.0
+      }
+    }
+  },
+  "verifier_model": "openai/gpt-oss-20b",
+  "answer_model": "openai/gpt-oss-20b",
+  "judge_model": "openai/gpt-oss-120b",
+  "verifier_latency_ms": {
+    "p50": 372.9560499996296,
+    "p95": 479.6533000007912
+  },
+  "verifier_failures": 0,
+  "judge_unparseable": 0,
+  "judge_label_agreement": 0.9833333333333333
+}

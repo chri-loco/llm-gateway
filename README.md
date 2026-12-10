@@ -18,7 +18,7 @@ Apps change only their `base_url`.
 | Metric | Target | Measured |
 |---|---|---|
 | Tokens served from cache | — | _TBD_ |
-| Semantic cache false-hit rate (LLM judge) | < 2% | _TBD_ |
+| Semantic cache false-hit rate (LLM judge) | < 2% | **0%** (0/29 near-misses) at 94% hit rate on paraphrases, 60 labeled pairs ([details](docs/features/cache.md#evaluation-scriptseval_semantic_cachepy)) |
 | Requests resolved without the large model (cascade) | — | _TBD_ |
 | Cost saved vs. direct calls to the large model | — | _TBD_ |
 | Proxy latency overhead (p50 / p95) | < 10 ms | _TBD_ |
@@ -67,8 +67,11 @@ model, call the provider with retry, fallback and circuit breaker, then record u
   streaming and `GET /v1/models` planned).
 - **Usage ledger and cost attribution**: one Postgres row per request with tokens, list-price cost,
   latency, tenant and feature (from `X-LLMGW-*` headers).
-- **Exact + semantic cache** on Redis Stack. The key includes model, temperature, tools, prompt version
-  and tenant, so one team is never served another team's answer.
+- **Exact + verified semantic cache** on Redis Stack. The scope includes model, every generation
+  parameter, prompt version and tenant, so one team is never served another team's answer. Semantic
+  candidates (local CPU embeddings) are confirmed by a small LLM before being served:
+  embedding similarity alone served the wrong answer at every threshold tested. `X-LLMGW-Cache`
+  tells the client `hit-exact`, `hit-semantic`, `miss` or `bypass`.
 - **Resilience**: retries only on retryable errors (429, 5xx, timeouts) with exponential backoff and jitter;
   automatic fallback across providers (e.g. Azure 429 → Anthropic).
 - **Circuit breaker** per provider (closed → open → half-open), probing with a few test requests.
@@ -140,7 +143,8 @@ uv run dev               # run the gateway with reload
 uv run ruff check .      # lint + Google-style docstrings
 uv run mypy              # strict type check
 uv run pytest --cov      # tests + coverage
-make test                # all of the above + compose validation (same as CI)
+make test                # all of the above + compose validation (unit tests)
+make test-integration    # tests against real Redis Stack + Postgres (CI runs both)
 ```
 
 How each part works is documented in [docs/](docs/README.md).
@@ -166,6 +170,11 @@ tests/           # 1:1 mirror of app/
 | OpenAI-compatible API instead of a custom one | Zero-code adoption: apps only change `base_url` | Provider-specific features must be mapped onto the OpenAI schema |
 | Tenant inside the cache key | Prevents cross-tenant data leaks | Lower hit rate when teams ask the same questions |
 | Redis Stack for both exact and semantic cache | One store, one network hop, vector search built in | Less tuning than a dedicated vector DB |
+| Semantic KNN filtered by scope inside the vector query | A tenant's request is never even compared with another tenant's entries | One HNSW index shared by all tenants |
+| Local embeddings (fastembed `bge-small-en-v1.5`, CPU) | ~8 ms, no API cost, no prompt leaves the machine to be embedded | English-centric, 512-token input: longer requests skip the semantic layer |
+| Every semantic candidate verified by a small LLM (`gpt-oss-20b`) | Measured: similarity alone has false hits at every threshold (km→miles vs miles→km at 0.995); verified: 0% | ~370 ms and ~200 tokens per candidate; still far cheaper than a large-model answer |
+| Candidate threshold 0.86 | Highest threshold that keeps the best verified hit rate on the eval set | More verifier calls than a high threshold would need |
+| Cache failures degrade to a provider call | A miss is always safe; a cache outage must not become a gateway outage | Silent loss of savings, visible only in logs and hit-rate metrics |
 | Postgres usage ledger next to Prometheus | Exact per-request cost attribution and auditing; Prometheus only keeps aggregates | One more write per request (done off the hot path) |
 | Retry only on retryable errors | Retrying a 400 wastes tokens and latency | Must classify errors per provider |
 | `grafana/otel-lgtm` all-in-one container for local observability | One service instead of four (collector, Prometheus, Tempo, Grafana), pre-wired | Dev only: production would run the components separately |
@@ -173,13 +182,16 @@ tests/           # 1:1 mirror of app/
 
 ## What didn't work
 
-_To be filled in as experiments are discarded: what was tried, the number that ruled it out, and what replaced it._
+| Tried | Measured | Replaced by |
+|---|---|---|
+| Semantic cache with a similarity threshold only (bge-small) | No threshold with zero false hits: 0.95 → 10% false hits at 42% hit rate; 0.99 → still 1 false hit, 3% hit rate | Similarity as candidate filter + LLM verifier: 0% false hits, 94% hit rate |
+| Quora-duplicate cross-encoder as a local verifier | Paraphrases scored ≈ 0, "10 km → miles" vs "10 miles → km" scored 0.98 | `gpt-oss-20b` verifier |
 
 ## Roadmap
 
 - [x] M0: Scaffolding: uv project, layered layout, lint/types/tests, compose infra, CI
 - [x] M1: `/v1/chat/completions` pass-through to one provider, usage ledger, OTel
-- [ ] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
+- [x] M2: Exact + semantic cache, false-hit evaluation with an LLM judge
 - [ ] M3: Retry, fallback, circuit breaker, chaos endpoint, Grafana dashboard
 - [ ] M4: Virtual keys, rate limit, budgets, PII masking
 - [ ] M5: Model cascade (rules → small model → large model), cost-saving evaluation.

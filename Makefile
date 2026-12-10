@@ -8,7 +8,7 @@ help:  ## List targets
 	@echo "dev               infra + migrations + gateway on http://localhost:8000"
 	@echo "stop              stop local infra"
 	@echo "test              compose config + lint + types + unit tests (what CI runs)"
-	@echo "test-integration  tests against real Postgres (starts infra)"
+	@echo "test-integration  tests against real Redis Stack + Postgres (starts infra)"
 	@echo "lint              ruff check + format check + mypy"
 	@echo "format            auto-format with ruff"
 	@echo "cascade           also start Ollama (M5)"

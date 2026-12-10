@@ -17,8 +17,9 @@ these pages explain the logic.
 | [features/chat-completions.md](features/chat-completions.md) | M1: OpenAI-compatible pass-through, error mapping |
 | [features/usage-ledger.md](features/usage-ledger.md) | M1: usage records, cost attribution, Postgres ledger, migrations |
 | [features/observability.md](features/observability.md) | M1: OpenTelemetry traces and metrics |
+| [features/cache.md](features/cache.md) | M2: exact + verified semantic cache, threshold evaluation |
 
-Cache, resilience, budgets and routing pages are added with the milestone that builds each feature.
+Resilience, budgets and routing pages are added with the milestone that builds each feature.
 
 ## Rule
 

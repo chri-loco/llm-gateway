@@ -27,7 +27,7 @@ def _metrics(reader):
     return points
 
 
-def _record(cost):
+def _record(cost, **extra):
     return UsageRecord(
         request_id="r1",
         created_at=datetime(2026, 12, 10, tzinfo=UTC),
@@ -41,6 +41,7 @@ def _record(cost):
         completion_tokens=4,
         cost_usd=cost,
         latency_ms=42.0,
+        **extra,
     )
 
 
@@ -69,6 +70,32 @@ async def test_usage_metrics_counts_tokens_cost_and_latency():
     attrs = points["llmgw.requests"][0].attributes
     assert attrs["tenant"] == "team-a"
     assert attrs["cache_status"] == "bypass"
+    assert attrs["cache_kind"] == "none"
+    assert "llmgw.cache.tokens_saved" not in points
+    telemetry.shutdown()
+
+
+async def test_usage_metrics_count_cache_savings():
+    telemetry, _, reader = _telemetry()
+    sink = OtelUsageMetrics(telemetry.meter())
+    hit = {"cache_status": "hit", "cache_kind": "semantic", "tokens_saved": 14}
+
+    await sink.record(
+        _record(
+            Decimal(0),
+            **hit,
+            cost_saved_usd=Decimal("0.25"),
+            verifier_tokens=9,
+            verifier_cost_usd=Decimal("0.01"),
+        )
+    )
+    await sink.record(_record(Decimal(0), **hit))  # unknown price: tokens only
+
+    points = _metrics(reader)
+    assert sum(p.value for p in points["llmgw.cache.tokens_saved"]) == 28
+    assert sum(p.value for p in points["llmgw.cache.cost_saved"]) == 0.25
+    assert sum(p.value for p in points["llmgw.cache.verifier_cost"]) == 0.01
+    assert points["llmgw.cache.tokens_saved"][0].attributes["cache_kind"] == "semantic"
     telemetry.shutdown()
 
 
