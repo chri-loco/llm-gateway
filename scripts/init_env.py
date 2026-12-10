@@ -12,6 +12,11 @@ SECRET_KEYS = ("POSTGRES_PASSWORD", "REDIS_PASSWORD")
 
 
 def _random_secret() -> str:
+    """Generate a URL-safe random secret.
+
+    Returns:
+        A random string of about 32 characters (24 bytes of entropy).
+    """
     return secrets.token_urlsafe(24)
 
 

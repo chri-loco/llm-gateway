@@ -57,12 +57,19 @@ target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "D"]
+select = [
+    "E", "F", "I", "UP", "B", "SIM", "D",
+    "DOC201", "DOC202", "DOC402", "DOC403", "DOC501", "DOC502",
+]
+# DOC (pydoclint: Returns/Raises/Yields sections match the code) is preview-only:
+# enable preview for explicitly selected rules, nothing else.
+preview = true
+explicit-preview-rules = true
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D"]
+"tests/**" = ["D", "DOC"]
 "**/__init__.py" = ["D"]
-".claude/**" = ["D"]
+".claude/**" = ["D", "DOC"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

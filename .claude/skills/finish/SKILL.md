@@ -37,6 +37,10 @@ docker compose config -q     # only if docker-compose.yml or .env.example change
 
 ## 4. Docs
 
+- `docs/`: every new or changed module in `app/` or `scripts/` is described by its path in a page
+  (`architecture.md`, `configuration.md`, `development.md` or `features/<name>.md`), explaining the
+  logic, not restating the code. New feature → new `docs/features/<name>.md` linked from `docs/README.md`.
+- Docstrings: every function/class (private and nested too) has a Google docstring right after `def`/`class`.
 - `CHANGELOG.md`: add the change under `## [Unreleased]` (Added / Changed / Fixed / Removed).
 - `README.md`: update if behaviour, endpoints, config, env vars, metrics or quickstart changed.
   For a milestone, tick it in the Roadmap. Fill measured numbers in Results only from real runs.
