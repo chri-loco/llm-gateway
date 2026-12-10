@@ -28,7 +28,7 @@ from app.domain.cache import (
 )
 from app.domain.chat import ChatCompletionRequest, ProviderReply, TokenUsage
 from app.domain.pii import PiiVault, mask_request, unmask_body
-from app.domain.ports import ChatProvider, Embedder, HitVerifier, ResponseCache
+from app.domain.ports import ChatProvider, Embedder, HitVerifier, PiiMasker, ResponseCache
 from app.domain.pricing import DEFAULT_PRICES, ModelPrice, cost_usd
 from app.domain.usage import CacheStatus, RequestContext, UsageRecord
 
@@ -103,6 +103,7 @@ class ChatService:
         cache: ResponseCache | None = None,
         semantic: SemanticCacheConfig | None = None,
         pii_masking: bool = False,
+        pii_vault: Callable[[], PiiMasker] = PiiVault,
     ) -> None:
         """Wire the service.
 
@@ -114,6 +115,7 @@ class ChatService:
             cache: Response cache; None disables caching.
             semantic: Semantic lookup settings; None limits the cache to exact matches.
             pii_masking: Mask PII in requests before they leave the gateway.
+            pii_vault: Creates the masking vault of one request (Python or native engine).
         """
         self._provider = provider
         self._clock = clock
@@ -122,6 +124,7 @@ class ChatService:
         self._cache = cache
         self._semantic = semantic
         self._pii_masking = pii_masking
+        self._pii_vault = pii_vault
 
     async def complete(
         self, request: ChatCompletionRequest, ctx: RequestContext, use_cache: bool = True
@@ -138,7 +141,7 @@ class ChatService:
         """
         if not self._pii_masking:
             return await self._complete(request, ctx, use_cache)
-        vault = PiiVault()
+        vault = self._pii_vault()
         outcome = await self._complete(mask_request(request, vault), ctx, use_cache)
         if not vault.entities:
             return outcome

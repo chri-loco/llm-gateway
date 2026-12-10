@@ -1,7 +1,20 @@
+import re
+
 import pytest
+from hypothesis import given, settings
 
 from app.domain.chat import ChatCompletionRequest
-from app.domain.pii import PiiVault, iban_valid, luhn_valid, mask_request, unmask_body
+from app.domain.pii import (
+    DETECTORS,
+    PiiVault,
+    iban_valid,
+    luhn_valid,
+    mask_request,
+    phone_digits_ok,
+    unmask_body,
+)
+from app.domain.ports import PiiMasker
+from tests.pii_texts import FRAGMENTS, pii_text
 
 
 @pytest.mark.parametrize(
@@ -59,7 +72,10 @@ def test_same_value_same_placeholder_and_roundtrip():
 
 def test_checksums():
     assert luhn_valid("4111 1111 1111 1111")
+    assert luhn_valid("٤١١١ ١١١١ ١١١١ ١١١١")  # Unicode digits count, like Python's int()
     assert not luhn_valid("")
+    assert phone_digits_ok("+39 333 123 4567")
+    assert not phone_digits_ok("+1 23 45")
     assert iban_valid("GB82 WEST 1234 5698 7654 32")
     assert not iban_valid("GB82")
 
@@ -110,3 +126,32 @@ def test_unmask_body_restores_choices_only():
     assert out["id"] == "[EMAIL_1]"
     assert unmask_body({"choices": "x"}, vault) == {"choices": "x"}
     assert unmask_body(body, PiiVault()) is body
+
+
+def test_vault_satisfies_the_port():
+    assert isinstance(PiiVault(), PiiMasker)
+
+
+def _check_hints(text):
+    for detector in DETECTORS:
+        if detector.charset is None:
+            continue
+        allowed = re.compile(f"{detector.charset}+")
+        for match in detector.pattern.finditer(text):
+            value = match.group(0)
+            assert allowed.fullmatch(value), (detector.kind, value)
+            if detector.validate is None or detector.validate(value):
+                assert len(value) >= detector.min_len, (detector.kind, value)
+
+
+@pytest.mark.parametrize("fragment", FRAGMENTS)
+def test_native_hints_hold_for_known_pii(fragment):
+    _check_hints(f"x {fragment} y")
+
+
+@settings(max_examples=300, deadline=None)
+@given(pii_text)
+def test_native_hints_hold_for_generated_text(text):
+    # The native engine only scans runs of `charset` at least `min_len` long: every match the
+    # Python engine can make, and replace, must fit those hints or the engines would diverge.
+    _check_hints(text)

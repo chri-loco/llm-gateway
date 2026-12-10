@@ -34,6 +34,7 @@ packages = ["app"]
 [dependency-groups]
 dev = [
     "aiosqlite>=0.22.1",
+    "hypothesis>=6.170.40",
     "imageio-ffmpeg>=0.8.2",
     "locust>=2.48.0",
     "mypy>=2.4.1",
@@ -44,6 +45,11 @@ dev = [
     "pyyaml>=6.0.4",
     "ruff>=0.17.6",
 ]
+# Optional Rust PII engine (needs a Rust toolchain to build): `uv sync --group native`.
+native = ["llmgw-native"]
+
+[tool.uv.sources]
+llmgw-native = { path = "native" }
 
 # --- pytest ---------------------------------------------------------------
 [tool.pytest.ini_options]

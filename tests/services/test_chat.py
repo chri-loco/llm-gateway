@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from app.domain.chat import ChatCompletionRequest, ProviderReply, TokenUsage
+from app.domain.pii import PiiVault
 from app.domain.pricing import ModelPrice
 from app.domain.usage import RequestContext
 from app.services.chat import ChatService
@@ -463,6 +464,25 @@ async def test_cached_masked_answer_is_unmasked_with_each_callers_values():
     assert other.body["choices"][0]["message"]["content"] == "Dear b@y.io, ok"
     assert len(provider.requests) == 1
     assert stored_key  # same masked request → same key
+
+
+async def test_pii_vault_factory_is_used_once_per_request():
+    made = []
+
+    def factory():
+        made.append(PiiVault())
+        return made[-1]
+
+    provider = _echo_provider()
+    service = ChatService(
+        provider, clock=lambda: NOW, prices=PRICES, pii_masking=True, pii_vault=factory
+    )
+
+    await service.complete(_pii_request(), CTX)
+    await service.complete(_pii_request(), CTX)
+
+    assert len(made) == 2 and made[0] is not made[1]
+    assert made[0].entities == 2
 
 
 async def test_no_pii_leaves_body_and_record_untouched():

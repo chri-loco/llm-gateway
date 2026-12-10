@@ -22,6 +22,7 @@ these pages explain the logic.
 | [features/governance.md](features/governance.md) | M4: virtual keys, per-key rate limits, tenant budgets, PII masking |
 | [features/cascade.md](features/cascade.md) | M5: model cascade (rules → small model → large model), cost/quality evaluation |
 | [features/benchmarks.md](features/benchmarks.md) | M6: latency overhead and throughput benchmarks (mock provider, Locust), profiling fixes, demo video |
+| [features/native-pii.md](features/native-pii.md) | Extra: Rust hot path, native PII engine with Python parity and long-prompt comparison |
 
 ## Rule
 

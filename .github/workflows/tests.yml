@@ -46,8 +46,21 @@ jobs:
           path: .cache/fastembed
           key: fastembed-${{ hashFiles('app/config.py') }}
 
-      - name: Install dependencies
-        run: uv sync --locked
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: rust-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+
+      - name: Install dependencies (with the native Rust PII engine)
+        run: uv sync --locked --group native
+
+      - name: Rust format and lint
+        run: |
+          cargo fmt --manifest-path native/Cargo.toml --check
+          cargo clippy --manifest-path native/Cargo.toml --release -- -D warnings
 
       - name: Validate docker compose
         run: docker compose config -q
@@ -64,5 +77,8 @@ jobs:
       - name: Migrate the ledger database
         run: uv run alembic upgrade head && uv run alembic check
 
-      - name: Pytest (unit + integration against Redis Stack and Postgres)
-        run: uv run pytest --cov
+      - name: Pytest (unit + integration against Redis Stack and Postgres, Python/Rust parity)
+        run: uv run --group native pytest --cov
+
+      - name: Native PII engine is installed (parity tests did not skip)
+        run: uv run --group native python -c "import llmgw_native"

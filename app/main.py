@@ -1,7 +1,7 @@
 """FastAPI application entrypoint and composition root: builds and wires every component."""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -15,9 +15,11 @@ from app.api import admin, chat
 from app.api.errors import register_error_handlers
 from app.config import Settings, get_settings
 from app.domain.chaos import ChaosControl
+from app.domain.pii import PiiVault
 from app.domain.ports import (
     AccessEvents,
     ChatProvider,
+    PiiMasker,
     RateLimiter,
     ResilienceEvents,
     ResponseCache,
@@ -29,6 +31,7 @@ from app.infra.db import create_engine
 from app.infra.embeddings import FastEmbedEmbedder
 from app.infra.key_repository import SqlKeyStore
 from app.infra.llm_verifier import LlmHitVerifier
+from app.infra.native import native_vault_factory
 from app.infra.providers.openai_compatible import OpenAICompatibleProvider
 from app.infra.redis_cache import RedisResponseCache
 from app.infra.redis_ratelimit import RedisRateLimiter
@@ -163,6 +166,22 @@ async def _create_cache(
     return cache, semantic
 
 
+def _pii_vault_factory(cfg: Settings) -> Callable[[], PiiMasker]:
+    """Pick the PII engine: native (Rust) when enabled and installed, else the Python reference.
+
+    Args:
+        cfg: Settings.
+
+    Returns:
+        A factory of per-request vaults.
+    """
+    native = native_vault_factory() if cfg.native_pii_enabled and cfg.pii_masking_enabled else None
+    if native is not None:
+        logger.info("PII masking engine: native (llmgw-native)")
+        return native
+    return PiiVault
+
+
 def _create_providers(
     cfg: Settings, client: httpx.AsyncClient, chaos: ChaosControl | None
 ) -> dict[str, ChatProvider]:
@@ -268,6 +287,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 cache=cache,
                 semantic=semantic,
                 pii_masking=cfg.pii_masking_enabled,
+                pii_vault=_pii_vault_factory(cfg),
             )
             application.state.access_service = access
             application.state.router = router

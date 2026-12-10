@@ -145,6 +145,42 @@ class BatchUsageSink(UsageSink, Protocol):
 
 
 @runtime_checkable
+class PiiMasker(Protocol):
+    """Reversible PII masking for one request (``PiiVault`` in Python, or the native engine)."""
+
+    @property
+    def entities(self) -> int:
+        """Distinct values masked so far.
+
+        Returns:
+            The number of placeholders handed out.
+        """
+        ...
+
+    def mask(self, text: str) -> str:
+        """Replace every detected value with its placeholder.
+
+        Args:
+            text: Original text.
+
+        Returns:
+            The masked text.
+        """
+        ...
+
+    def unmask(self, text: str) -> str:
+        """Put the original values back.
+
+        Args:
+            text: Text containing placeholders.
+
+        Returns:
+            The text with known placeholders replaced by their values.
+        """
+        ...
+
+
+@runtime_checkable
 class ResilienceEvents(Protocol):
     """Receives what the router does, for metrics; must be fast and never raise."""
 

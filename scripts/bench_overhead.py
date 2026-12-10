@@ -11,6 +11,8 @@ sequential requests, one at a time over a keep-alive connection:
 - ``hit``: the same prompt every time: answered from the exact cache, no provider call.
 
 Overhead = gateway percentile − direct percentile. Results go to ``evals/results/overhead.json``.
+``--prompt-chars N`` appends an N-character document (``scripts/bench_pii.document``: prose with
+numbers and some PII) to every prompt, to measure how the overhead grows with long prompts.
 
 Run (gateway started with ``LLMGW_PROVIDER_BASE_URL=http://127.0.0.1:9100/v1``):
 ``uv run python scripts/bench_overhead.py [--n 300] [--warmup 30]``.
@@ -31,6 +33,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings
+from scripts.bench_pii import document
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "evals" / "results" / "overhead.json"
@@ -159,6 +162,7 @@ async def run(
     n: int,
     warmup: int,
     timer: Callable[[], float] = time.perf_counter,
+    padding: str = "",
 ) -> dict[str, Any]:
     """Run every scenario.
 
@@ -170,22 +174,24 @@ async def run(
         n: Timed requests per scenario.
         warmup: Untimed requests per scenario.
         timer: Monotonic seconds.
+        padding: Text appended to every prompt, to measure long prompts.
 
     Returns:
         ``scenarios`` (summaries) and ``overhead``.
     """
     auth = {"Authorization": f"Bearer {key}", "X-LLMGW-Feature": "benchmark"}
     run_id = uuid.uuid4().hex[:8]
-    fixed = payload(f"benchmark {run_id}")
+    tail = f" {padding}" if padding else ""
+    fixed = payload(f"benchmark {run_id}{tail}")
     plans: dict[str, tuple[str, dict[str, str], Callable[[int], dict[str, Any]]]] = {
         "direct": (mock + CHAT_PATH, {}, lambda i: fixed),
         "bypass": (gateway + CHAT_PATH, auth | {"X-LLMGW-Cache": "bypass"}, lambda i: fixed),
         "miss": (
             gateway + CHAT_PATH,
             auth,
-            lambda i: payload(f"benchmark {run_id} unique request number {i}"),
+            lambda i: payload(f"benchmark {run_id} unique request number {i}{tail}"),
         ),
-        "hit": (gateway + CHAT_PATH, auth, lambda i: payload(f"benchmark {run_id} cached")),
+        "hit": (gateway + CHAT_PATH, auth, lambda i: payload(f"benchmark {run_id} cached{tail}")),
     }
     scenarios = {}
     for name, (url, headers, body) in plans.items():
@@ -227,10 +233,19 @@ async def _main_async(args: argparse.Namespace) -> dict[str, Any]:
         created.raise_for_status()
         key = created.json()
         try:
-            result = await run(client, args.gateway, args.mock, key["key"], args.n, args.warmup)
+            padding = document(args.prompt_chars) if args.prompt_chars else ""
+            result = await run(
+                client, args.gateway, args.mock, key["key"], args.n, args.warmup, padding=padding
+            )
         finally:
             await client.delete(f"{args.gateway}/admin/keys/{key['id']}", headers=admin)
-    report = {"machine": machine(), "n": args.n, "warmup": args.warmup, **result}
+    report = {
+        "machine": machine(),
+        "n": args.n,
+        "warmup": args.warmup,
+        "prompt_chars": args.prompt_chars,
+        **result,
+    }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
@@ -248,6 +263,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--mock", default="http://127.0.0.1:9100")
     parser.add_argument("--n", type=int, default=300)
     parser.add_argument("--warmup", type=int, default=30)
+    parser.add_argument("--prompt-chars", type=int, default=0)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     asyncio.run(_main_async(parser.parse_args(argv)))
 

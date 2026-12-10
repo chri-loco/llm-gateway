@@ -1,0 +1,58 @@
+{
+  "machine": {
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "Intel64 Family 6 Model 142 Stepping 9, GenuineIntel",
+    "cpus": 4,
+    "python": "3.12.14"
+  },
+  "n": 200,
+  "warmup": 20,
+  "prompt_chars": 0,
+  "scenarios": {
+    "direct": {
+      "n": 200,
+      "mean_ms": 1.84,
+      "p50_ms": 1.68,
+      "p95_ms": 2.87,
+      "p99_ms": 3.34
+    },
+    "bypass": {
+      "n": 200,
+      "mean_ms": 8.84,
+      "p50_ms": 7.82,
+      "p95_ms": 13.13,
+      "p99_ms": 17.61
+    },
+    "miss": {
+      "n": 200,
+      "mean_ms": 33.02,
+      "p50_ms": 31.48,
+      "p95_ms": 37.54,
+      "p99_ms": 67.62
+    },
+    "hit": {
+      "n": 200,
+      "mean_ms": 6.47,
+      "p50_ms": 5.83,
+      "p95_ms": 9.09,
+      "p99_ms": 12.44
+    }
+  },
+  "overhead": {
+    "bypass": {
+      "p50_ms": 6.14,
+      "p95_ms": 10.26,
+      "p99_ms": 14.27
+    },
+    "miss": {
+      "p50_ms": 29.8,
+      "p95_ms": 34.67,
+      "p99_ms": 64.28
+    },
+    "hit": {
+      "p50_ms": 5.83,
+      "p95_ms": 9.09,
+      "p99_ms": 12.44
+    }
+  }
+}

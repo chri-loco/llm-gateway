@@ -89,6 +89,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   `scripts/record_demo.py` while `scripts/demo_traffic.py` drives normal traffic, an outage and the
   recovery (`make demo`).
 - `LLMGW_USAGE_FLUSH_INTERVAL_S` (default 0.5): usage records are queued and written in batches.
+- Extra: optional native PII engine in Rust (`native/`, PyO3 + maturin, `uv sync --group native` or
+  `make native`), used automatically when installed (`LLMGW_NATIVE_PII_ENABLED`, default true).
+  Same detectors, received from `app/domain/pii.py`; output byte-identical to Python (property-based
+  parity tests in CI); 17–21× faster masking. Gateway overhead with a 100 KB prompt: 35.8 → 8.4 ms.
+  `scripts/bench_pii.py`, `scripts/bench_overhead.py --prompt-chars`, results in `evals/results/`.
+- CI builds the native extension and runs `cargo fmt --check` and `cargo clippy -D warnings`.
 
 ### Changed
 
@@ -109,6 +115,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   flushed on shutdown, bounded at 50,000 pending records (drops counted and logged). Removes ~3 ms
   of per-request overhead; a crash can lose up to one interval of records.
 - No more OTel child spans per ASGI `send`/`receive` message (only the server and provider spans).
+- PII detectors are `Detector` records with `charset`/`min_len` hints; `PiiVault` implements the new
+  `PiiMasker` port and `ChatService` takes a `pii_vault` factory.
 - Dashboard queries use a 10 s min step (the lgtm datasource assumed a 60 s scrape, so rates were
   averaged over 4 minutes).
 

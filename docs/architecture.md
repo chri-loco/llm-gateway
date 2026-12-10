@@ -43,6 +43,7 @@ touches `infra/` plus the wiring.
 | Observability | `app/infra/telemetry.py` | [features/observability.md](features/observability.md) |
 | Governance | `app/domain/access.py`, `app/domain/ratelimit.py`, `app/domain/pii.py`, `app/services/access.py`, `app/infra/key_repository.py`, `app/infra/redis_ratelimit.py`, `app/infra/spend.py`, `app/api/admin.py`, `app/api/deps.py` | [features/governance.md](features/governance.md) |
 | Model cascade | `app/domain/cascade.py`, `app/services/cascade.py`, `scripts/eval_cascade.py` | [features/cascade.md](features/cascade.md) |
+| Native PII engine (Rust) | `app/infra/native.py`, `native/` (PyO3 crate), `scripts/bench_pii.py` | [features/native-pii.md](features/native-pii.md) |
 | Resilience | `app/domain/resilience.py`, `app/domain/chaos.py`, `app/services/router.py`, `app/infra/chaos.py`, `app/api/admin.py` | [features/resilience.md](features/resilience.md) |
 | Response cache | `app/domain/cache.py`, `app/infra/redis_cache.py`, `app/infra/embeddings.py`, `app/infra/llm_verifier.py`, `scripts/eval_semantic_cache.py` | [features/cache.md](features/cache.md) |
 

@@ -1,0 +1,39 @@
+{
+  "sizes": [
+    {
+      "chars": 1000,
+      "entities": 1,
+      "python_ms": 0.2228,
+      "native_ms": 0.013,
+      "speedup": 17.1
+    },
+    {
+      "chars": 10000,
+      "entities": 14,
+      "python_ms": 2.3194,
+      "native_ms": 0.1267,
+      "speedup": 18.3
+    },
+    {
+      "chars": 20000,
+      "entities": 26,
+      "python_ms": 4.9472,
+      "native_ms": 0.2424,
+      "speedup": 20.4
+    },
+    {
+      "chars": 100000,
+      "entities": 107,
+      "python_ms": 24.547,
+      "native_ms": 1.1513,
+      "speedup": 21.3
+    },
+    {
+      "chars": 500000,
+      "entities": 371,
+      "python_ms": 123.5276,
+      "native_ms": 6.6343,
+      "speedup": 18.6
+    }
+  ]
+}

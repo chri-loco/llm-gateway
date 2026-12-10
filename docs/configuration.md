@@ -51,6 +51,7 @@ Precedence: real environment variable > `.env` > default.
 | `LLMGW_DEFAULT_RPM_LIMIT` | `60` | Requests per minute of keys created without their own limit (≥ 1) |
 | `LLMGW_BUDGET_ENABLED` | `true` | Refuse requests of tenants over their monthly budget (needs auth; counters in Redis, rebuilt from the ledger) |
 | `LLMGW_PII_MASKING_ENABLED` | `false` (`.env.example`: `true`) | Mask emails, IBANs, cards, phones and IPv4 addresses before the cache and the provider see the request |
+| `LLMGW_NATIVE_PII_ENABLED` | `true` | Run PII masking in the Rust engine when the optional `llmgw-native` package is installed (`uv sync --group native`); `false` forces the Python reference engine. Same output either way |
 | `LLMGW_CASCADE_ENABLED` | `true` | Answer the alias model through the model cascade; see [features/cascade.md](features/cascade.md) |
 | `LLMGW_CASCADE_ALIAS` | `auto` | Model name that triggers the cascade |
 | `LLMGW_CASCADE_SMALL_TARGET` | `groq:openai/gpt-oss-20b` | Cheap tier (`provider:model`, provider must be configured) |
