@@ -1,0 +1,78 @@
+# Local infrastructure for llm-gateway. The gateway itself runs on the host with `uv run dev`.
+# Secrets have no defaults: compose fails fast if they are missing from .env.
+# Ports are bound to 127.0.0.1 only.
+
+name: llm-gateway
+
+services:
+  redis:
+    # Exact + semantic cache (vector search), rate-limit and budget counters. Redis Insight on :8001.
+    image: redis/redis-stack:latest
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required, see .env.example}
+      REDIS_ARGS: --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD is required, see .env.example}
+    ports:
+      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    # Usage ledger, virtual API keys, tenants, budgets.
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-llmgw}
+      POSTGRES_DB: ${POSTGRES_DB:-llmgw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, see .env.example}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  observability:
+    # All-in-one OpenTelemetry backend for local dev: OTel Collector + Prometheus + Tempo + Grafana.
+    image: grafana/otel-lgtm:latest
+    ports:
+      - "127.0.0.1:3000:3000"   # Grafana
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+      - "127.0.0.1:9090:9090"   # Prometheus
+    volumes:
+      - observability-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health && curl -sf http://localhost:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  ollama:
+    # Small local model, first tier of the cascade (M5). Start with: docker compose --profile cascade up -d
+    image: ollama/ollama:latest
+    profiles: ["cascade"]
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  redis-data:
+  postgres-data:
+  observability-data:
+  ollama-data:

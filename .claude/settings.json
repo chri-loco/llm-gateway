@@ -1,0 +1,84 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv:*)",
+      "PowerShell(uv:*)",
+      "Bash(make:*)",
+      "PowerShell(make:*)",
+      "Bash(docker compose:*)",
+      "PowerShell(docker compose:*)",
+      "Bash(docker version:*)",
+      "PowerShell(docker version:*)",
+      "Bash(docker ps:*)",
+      "PowerShell(docker ps:*)",
+      "Bash(docker info:*)",
+      "PowerShell(docker info:*)",
+      "Bash(git status:*)",
+      "PowerShell(git status:*)",
+      "Bash(git diff:*)",
+      "PowerShell(git diff:*)",
+      "Bash(git log:*)",
+      "PowerShell(git log:*)",
+      "Bash(git add:*)",
+      "PowerShell(git add:*)",
+      "Bash(git commit:*)",
+      "PowerShell(git commit:*)",
+      "Bash(git switch:*)",
+      "PowerShell(git switch:*)",
+      "Bash(git checkout:*)",
+      "PowerShell(git checkout:*)",
+      "Bash(git branch:*)",
+      "PowerShell(git branch:*)",
+      "Bash(git merge:*)",
+      "PowerShell(git merge:*)",
+      "Bash(git fetch:*)",
+      "PowerShell(git fetch:*)",
+      "Bash(git pull:*)",
+      "PowerShell(git pull:*)",
+      "Bash(git rev-parse:*)",
+      "PowerShell(git rev-parse:*)",
+      "Bash(git show:*)",
+      "PowerShell(git show:*)",
+      "Bash(gh run:*)",
+      "PowerShell(gh run:*)",
+      "Edit(./**)",
+      "Write(./**)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "PowerShell(git push:*)",
+      "Bash(git reset --hard:*)",
+      "PowerShell(git reset --hard:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet python .claude/hooks/ruff_check.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet python .claude/hooks/pytest_on_stop.py",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+OpenAI-compatible LLM proxy: caching (exact + semantic), retry/fallback, circuit breaker,
+rate limit/budget per tenant, model cascade, cost attribution, OpenTelemetry. See `README.md`.
+
+All code, docstrings, docs, CHANGELOG and UAT checklists are in **English**.
+
+## Stack
+
+- Python 3.12, FastAPI, Pydantic v2, `httpx` (async) for provider calls.
+- Redis Stack: exact cache, semantic cache (vector index), rate-limit and budget counters.
+- Postgres (SQLAlchemy 2 async + Alembic): usage ledger, virtual API keys, tenants, budgets.
+- OpenTelemetry → OTel Collector → Prometheus (metrics) / Tempo (traces) → Grafana, all in the
+  `grafana/otel-lgtm` container locally.
+- Ollama: local small model, first tier of the cascade (compose profile `cascade`).
+- Locust for load benchmarks.
+- Tooling: ruff (lint, Google docstrings, format), mypy strict on `app/`, pytest + pytest-asyncio + coverage.
+
+## Layers (`app/`)
+
+Top level is the composition root only: `main.py` (app factory, `GET /health`), `dev.py` (`uv run dev`),
+`config.py` (`Settings` from env, prefix `LLMGW_`).
+
+| Layer | Contains | May import |
+|---|---|---|
+| `api/` | FastAPI routers, request/response mapping, auth deps | `services`, `domain` |
+| `services/` | use cases: routing, cascade, fallback, cache lookup, budgeting | `domain` |
+| `domain/` | Pydantic models, pure logic (cache key, backoff, breaker state, cost calc), `Protocol` ports | stdlib + pydantic only |
+| `infra/` | provider clients, Redis, Postgres, OTel setup — implementations of `domain` ports | `domain` |
+
+- `domain/` never does I/O: no HTTP, DB, Redis, clock or env reads (inject them).
+- `services/` depend on `Protocol`s, never on concrete `infra/` classes. Wiring lives in `app/main.py` / `app/api/deps.py`.
+- Provider-specific formats are translated in `infra/providers/`; everything above speaks the OpenAI schema.
+
+## Invariants (do not break)
+
+- Cache key = hash of model, messages, temperature, tools, `prompt_version`, **tenant**. Never cache across tenants.
+- Retry only retryable errors (429, 5xx, timeouts), with backoff + jitter. Never retry 4xx validation errors.
+- Never log or trace provider API keys, gateway keys, or unmasked prompts when PII masking is on.
+- Every request records tokens, cost, latency, provider, cache status, tenant, feature.
+
+## Hard rules
+
+- Python only via `uv` (`pyproject.toml` + `uv.lock`). **Never** `pip install`, never `requirements.txt`.
+- Run the app with `uv run dev`. **Never** invoke `uvicorn` by hand.
+- No secrets in the repo: config via env vars, documented in `.env.example`. Compose uses `${VAR:?msg}` for secrets.
+- Google-style docstrings on all code in `app/` (enforced by ruff `D` rules).
+- Type hints on every public function. Prefer `async` for anything doing I/O.
+
+## Tests
+
+- Mirror 1:1: `app/<layer>/<name>.py` → `tests/<layer>/test_<name>.py` (top level: `app/x.py` → `tests/test_x.py`). Every new or changed module gets its test file updated.
+- `domain/` tests are pure unit tests. `infra/` tests use fakes or `httpx.MockTransport`; tests needing real Redis/Postgres are marked `@pytest.mark.integration`.
+- Never call real LLM providers in tests.
+
+## Commands
+
+```bash
+uv sync                      # install deps
+uv run dev                   # run the gateway (reload on)
+uv run ruff check .          # lint + docstrings
+uv run ruff format .         # format
+uv run mypy                  # type check (strict)
+uv run pytest --cov          # tests + coverage
+make test                    # compose config + lint + mypy + tests (what CI runs)
+make infra / make stop       # local infra up (waits for healthchecks) / down
+```
+
+## Workflow (every milestone)
+
+```
+git switch main  →  git switch -c feature/m<n>-<slug>
+  → loop per step: write code → write/update mirrored tests → ruff + pytest green
+  → /finish: docs + CHANGELOG + /uat → ONE commit → merge --no-ff into main → delete branch
+  → next milestone
+```
+
+- One roadmap milestone at a time (`README.md` → Roadmap), on its own `feature/` branch. Never code on `main`.
+- At **every** step write the tests yourself and run them. Never start the next step with red lint or tests.
+- **Exactly one commit** per milestone, Conventional Commits, e.g. `feat(cache): exact + semantic cache with tenant-scoped keys (M2)`. It ticks the roadmap and adds the `CHANGELOG.md` entry.
+- Merge into `main` with `git merge --no-ff`, re-run pytest on `main`, delete the branch. **No PRs.**
+- Never commit `.env` or secrets. Never push unless asked.
+- Hooks in `.claude/settings.json` enforce this mechanically: ruff on every edited `.py`, pytest before ending a turn.
+
+## Definition of Done
+
+A task is done only when:
+1. `uv run ruff check .`, `uv run mypy` and `uv run pytest` are green (`make test`).
+2. The test mirror is respected for every touched file in `app/`.
+3. `README.md` (behaviour, config, metrics) and `CHANGELOG.md` (`Unreleased`) are updated when relevant.
+4. A UAT checklist is produced with the `/uat` skill. Use `/finish` to run the whole closing checklist.
+5. For a milestone: one commit on its `feature/` branch, merged `--no-ff` into `main` (see Workflow).
