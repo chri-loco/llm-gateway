@@ -7,7 +7,7 @@ name: llm-gateway
 services:
   redis:
     # Exact + semantic cache (vector search), rate-limit and budget counters. Redis Insight on :8001.
-    image: redis/redis-stack:latest
+    image: redis/redis-stack:7.4.0-v8
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required, see .env.example}
       REDIS_ARGS: --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD is required, see .env.example}
@@ -24,7 +24,7 @@ services:
 
   postgres:
     # Usage ledger, virtual API keys, tenants, budgets.
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-llmgw}
       POSTGRES_DB: ${POSTGRES_DB:-llmgw}
@@ -41,7 +41,7 @@ services:
 
   observability:
     # All-in-one OpenTelemetry backend for local dev: OTel Collector + Prometheus + Tempo + Grafana.
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.42.0
     ports:
       - "127.0.0.1:3000:3000"   # Grafana
       - "127.0.0.1:4317:4317"   # OTLP gRPC
@@ -53,12 +53,13 @@ services:
       test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health && curl -sf http://localhost:9090/-/ready"]
       interval: 10s
       timeout: 5s
-      retries: 20
-      start_period: 30s
+      retries: 30
+      # First boot downloads Grafana plugins (~3-4 min); later boots reuse them from the volume.
+      start_period: 240s
 
   ollama:
     # Small local model, first tier of the cascade (M5). Start with: docker compose --profile cascade up -d
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.21
     profiles: ["cascade"]
     ports:
       - "127.0.0.1:11434:11434"
