@@ -10,4 +10,11 @@ def test_main_runs_uvicorn_with_settings(monkeypatch):
 
     dev.main()
 
-    assert calls == [(("app.main:app",), {"host": "0.0.0.0", "port": 9001, "reload": False})]
+    expected = {"factory": True, "host": "0.0.0.0", "port": 9001, "reload": False}
+    assert calls == [(("app.main:create_app",), expected)]
+
+
+def test_importing_main_has_no_side_effects():
+    import app.main as main_module
+
+    assert not hasattr(main_module, "app")

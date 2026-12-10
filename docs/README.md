@@ -10,8 +10,15 @@ these pages explain the logic.
 | [development.md](development.md) | Workflow, tooling, quality gates, Claude Code hooks and skills |
 | [uat/](uat/) | Manual acceptance checklists, one per milestone or change |
 
-Feature pages (`features/<name>.md`: cache, resilience, routing, budgets, observability) are added
-with the milestone that builds each feature.
+## Features
+
+| Page | Milestone |
+|---|---|
+| [features/chat-completions.md](features/chat-completions.md) | M1: OpenAI-compatible pass-through, error mapping |
+| [features/usage-ledger.md](features/usage-ledger.md) | M1: usage records, cost attribution, Postgres ledger, migrations |
+| [features/observability.md](features/observability.md) | M1: OpenTelemetry traces and metrics |
+
+Cache, resilience, budgets and routing pages are added with the milestone that builds each feature.
 
 ## Rule
 

@@ -22,7 +22,21 @@ No pull requests; feature branches stay local. The rules live in `CLAUDE.md`.
 | Conventions | `tests/test_conventions.py` | Every function and class (private and nested too) has a docstring right after its definition; every module is referenced in `docs/` |
 | Compose | `docker compose config -q` | Compose file valid, required secrets present |
 
-`make test` runs all of them; CI (`.github/workflows/tests.yml`) runs the same on every push.
+`make test` runs all of them (unit tests only); CI (`.github/workflows/tests.yml`) runs the same on
+every push. `make test-integration` starts the infra, applies migrations and runs the tests marked
+`integration` against the real Postgres.
+
+## Make targets
+
+| Target | Does |
+|---|---|
+| `make env` | Create `.env`, or append variables added to `.env.example` since |
+| `make key` | Store the provider API key from the clipboard into `.env` (value never printed) |
+| `make infra` / `make stop` | Start local infra (waits for healthchecks) / stop it |
+| `make migrate` | Apply Alembic migrations (`migrations/`) |
+| `make dev` | infra + migrations + gateway on http://localhost:8000 |
+| `make test` / `make test-integration` | Quality gates + unit tests / tests against real infra |
+| `make lint` / `make format` | Check / fix lint and formatting |
 
 ## Docstrings
 

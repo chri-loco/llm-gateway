@@ -45,31 +45,81 @@ def render_env(
     return "\n".join(lines) + "\n"
 
 
-def init_env(root: Path) -> bool:
-    """Create ``root/.env`` from ``root/.env.example`` if it does not exist.
+def _keys(content: str) -> set[str]:
+    """Collect the variable names assigned in env-file content.
+
+    Args:
+        content: Text in ``KEY=value`` format; comments and blank lines are ignored.
+
+    Returns:
+        The set of variable names.
+    """
+    keys = set()
+    for line in content.splitlines():
+        key, sep, _ = line.partition("=")
+        if sep and not key.lstrip().startswith("#"):
+            keys.add(key.strip())
+    return keys
+
+
+def missing_lines(example: str, current: str) -> list[str]:
+    """Rendered ``.env.example`` assignments whose variable is not yet in ``current``.
+
+    Args:
+        example: Content of ``.env.example``.
+        current: Content of the existing ``.env``.
+
+    Returns:
+        ``KEY=value`` lines to append, secrets already filled with random values.
+    """
+    present = _keys(current)
+    return [
+        line
+        for line in render_env(example).splitlines()
+        if "=" in line
+        and not line.lstrip().startswith("#")
+        and line.partition("=")[0].strip() not in present
+    ]
+
+
+def init_env(root: Path) -> int:
+    """Create ``root/.env``, or add to it the variables introduced since it was created.
+
+    Existing values are never changed.
 
     Args:
         root: Repository root containing ``.env.example``.
 
     Returns:
-        True if ``.env`` was created, False if it already existed.
+        -1 if ``.env`` was created, otherwise the number of variables appended (0 = untouched).
     """
     target = root / ".env"
-    if target.exists():
-        return False
     example = (root / ".env.example").read_text(encoding="utf-8")
-    target.write_text(render_env(example), encoding="utf-8")
-    return True
+    if not target.exists():
+        target.write_text(render_env(example), encoding="utf-8")
+        return -1
+    current = target.read_text(encoding="utf-8")
+    added = missing_lines(example, current)
+    if added:
+        separator = "" if current.endswith("\n") or not current else "\n"
+        block = "\n# --- added by make env ---\n" + "\n".join(added) + "\n"
+        target.write_text(current + separator + block, encoding="utf-8")
+    return len(added)
 
 
 def main() -> int:
-    """Entry point: create ``.env`` at the repository root.
+    """Entry point: create or update ``.env`` at the repository root.
 
     Returns:
         Process exit code.
     """
-    created = init_env(Path(__file__).resolve().parent.parent)
-    print(".env created with random local secrets" if created else ".env exists, left untouched")
+    result = init_env(Path(__file__).resolve().parent.parent)
+    if result < 0:
+        print(".env created with random local secrets")
+    elif result:
+        print(f".env exists, added {result} new variable(s) from .env.example")
+    else:
+        print(".env exists, left untouched")
     return 0
 
 
