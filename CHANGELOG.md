@@ -58,3 +58,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - CI actions moved to Node 24 runtimes: `actions/checkout@v7`, `astral-sh/setup-uv@v10.4.2`.
 - CI runs the integration tests too, against Redis Stack and Postgres service containers, after
   `alembic upgrade head` and `alembic check`; the embedding model is cached between runs.
+
+### Fixed
+
+- `tests/test_main.py` no longer depends on `REDIS_PASSWORD` being unset (failed in CI, where it is set).
