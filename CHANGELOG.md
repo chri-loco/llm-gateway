@@ -95,6 +95,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   parity tests in CI); 17–21× faster masking. Gateway overhead with a 100 KB prompt: 35.8 → 8.4 ms.
   `scripts/bench_pii.py`, `scripts/bench_overhead.py --prompt-chars`, results in `evals/results/`.
 - CI builds the native extension and runs `cargo fmt --check` and `cargo clippy -D warnings`.
+- Semantic cache evaluated at scale on a public benchmark: `scripts/eval_sembenchmark.py` replays
+  vCache SemBenchmarkLmArena (63,796 real chatbot prompts, 3,500 classes) through the gateway's
+  policy, sweeps thresholds, measures label noise and estimates the verified rates from a stratified
+  `LlmHitVerifier` sample; `make eval-sembenchmark`; `duckdb` dev dependency.
 
 ### Changed
 

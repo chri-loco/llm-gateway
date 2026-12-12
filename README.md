@@ -17,7 +17,7 @@ Apps change only their `base_url`.
 
 | Metric | Target | Measured |
 |---|---|---|
-| Tokens served from cache | — | _TBD_ |
+| Semantic cache on a public benchmark (vCache SemBenchmarkLmArena, 63,796 real prompts) | — | **72.8%** of requests served from cache at **4.9%** error rate (93% precision) with the verifier; similarity alone at the same error serves 62.6% ([details](docs/features/cache.md#results-on-sembenchmarklmarena-2026-12-12-bge-small-en-v15-verifier-gpt-oss-20b)) |
 | Semantic cache false-hit rate (LLM judge) | < 2% | **0%** (0/29 near-misses) at 94% hit rate on paraphrases, 60 labeled pairs ([details](docs/features/cache.md#evaluation-scriptseval_semantic_cachepy)) |
 | Requests resolved without the large model (cascade) | — | **80%** (48/60 mixed prompts); small answers judged as good as the large model's in 96% ([details](docs/features/cascade.md#measured-2026-12-10-groq-free-tier-gpt-oss-20b--gpt-oss-120b)) |
 | Cost saved vs. direct calls to the large model | — | **−18%** on the eval mix; **−54%** on the requests the small tier answered (cost is dominated by the hard prompts that stay on the large model) |
@@ -245,3 +245,5 @@ tests/           # 1:1 mirror of app/
   by default, or a tiny Ollama model on CPU for offline dev
 - [x] M6: Locust benchmarks, latency overhead under 10 ms, demo video
 - [x] Extra: Rust hot path with performance comparison (native PII engine, optional)
+- [x] Extra: semantic cache evaluated on a public benchmark (vCache SemBenchmarkLmArena)
+- [ ] Future: NER model (names, addresses) as an optional second PII layer

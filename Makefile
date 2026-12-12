@@ -1,4 +1,4 @@
-.PHONY: help env key infra migrate dev stop test test-integration lint format cascade mock bench demo native bench-pii
+.PHONY: help env key infra migrate dev stop test test-integration lint format cascade mock bench demo native bench-pii eval-sembenchmark
 
 help:  ## List targets
 	@echo "env               create .env from .env.example with random secrets (never overwrites)"
@@ -17,6 +17,7 @@ help:  ## List targets
 	@echo "demo              record the Grafana demo video into docs/media (gateway must use the mock)"
 	@echo "native            build the optional Rust PII engine (needs a Rust toolchain)"
 	@echo "bench-pii         compare the Python and Rust PII engines"
+	@echo "eval-sembenchmark replay vCache SemBenchmarkLmArena through the semantic cache"
 
 env:
 	uv run python scripts/init_env.py
@@ -73,3 +74,6 @@ native:
 
 bench-pii: native
 	uv run python scripts/bench_pii.py
+
+eval-sembenchmark:
+	uv run python scripts/eval_sembenchmark.py --dataset lmarena

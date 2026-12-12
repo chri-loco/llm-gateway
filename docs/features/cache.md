@@ -143,3 +143,57 @@ Hit rate on servable pairs / false-hit rate on unservable pairs. Truth from the 
 
 Caveat: 60 short single-turn questions is a small, hand-made set; it measures the policy's failure
 modes (near-misses), not the hit rate of real traffic, which depends on how repetitive it is.
+
+## Evaluation at scale (`scripts/eval_sembenchmark.py`)
+
+The 60 pairs above prove the policy; this script measures it on labeled third-party data: the
+[vCache SemBenchmark](https://huggingface.co/vCache) datasets (Apache-2.0) from the vCache paper
+(arXiv 2502.03771). Every prompt carries an equivalence-class id, so correctness needs no LLM judge.
+
+- `lmarena`: 63,796 chatbot prompts from LM Arena in 3,500 classes (paraphrases of real prompts).
+- `search`: 150,000 ORCAS web-search queries; classes from LLM-judged union-find.
+
+**Logic.** DuckDB downloads only the prompt and class columns (the published files are several GB
+because they also hold embeddings and responses) into `.cache/datasets/`; the gateway's embedding
+model embeds `semantic_text` of each prompt once (cached as `.npy`). Prompts are replayed in dataset
+order as one tenant's stream: a prompt over `semantic_max_chars` skips the semantic cache; otherwise
+its nearest cached neighbour is served if the similarity reaches the threshold (a **hit**, correct
+when both prompts share a class); a miss is stored, a hit is not, as in the gateway. Nearest
+neighbours are computed once with blocked matrix products (top `k`, default 64, earlier prompts per
+prompt), then every threshold of the sweep is replayed exactly; a lookup the top `k` cannot settle
+is reported as `unresolved` and counted as a miss.
+
+**Metrics** (per threshold): hit rate and error rate over all requests (the vCache paper's
+definitions), precision of hits, and `max_hit_rate`: every eligible prompt but the first of its
+class, the ceiling of any cache.
+
+**Verifier phase** (`--verify N`, calls the provider): a stratified sample of the hits at
+`semantic_min_similarity`, half correct and half wrong, goes to `LlmHitVerifier`; the two acceptance
+rates (with 95% Wilson intervals) are applied to all candidates to estimate the hit and error rates
+of the full policy. Second-order effects are ignored: a rejected candidate would also be stored.
+
+Run: `uv run python scripts/eval_sembenchmark.py --dataset lmarena [--limit N] [--verify 200]`;
+writes `evals/results/sembenchmark_<dataset>.json`. Needs network for the first download only.
+
+### Results on SemBenchmarkLmArena (2026-12-12, `bge-small-en-v1.5`, verifier `gpt-oss-20b`)
+
+63,796 prompts, 3,500 classes, 68 prompts over `semantic_max_chars`; ceiling 94.4% (every prompt
+but the first of its class). Full sweep in `evals/results/sembenchmark_lmarena.json`.
+
+| Policy | Hit rate | Error rate | Precision of hits |
+|---|---|---|---|
+| Similarity ≥ 0.86 alone | 93.2% | 9.3% | 90.0% |
+| Similarity ≥ 0.97 alone (same error as the verified policy) | 62.6% | 4.8% | 92.3% |
+| **Similarity ≥ 0.86 + verifier (the gateway)** | **72.8%** | **4.9%** | **93.3%** |
+
+- The verifier accepted 81% of the correct candidates (95% CI 72–87%) and 53% of the wrong ones
+  (43–62%), on a stratified sample of 100 + 99 (one call failed after 5 retries).
+- It halves the error rate of the threshold alone; at equal error it serves 10 points more
+  requests from the cache than a stricter threshold would.
+- **Label noise.** 339 distinct prompts appear verbatim under more than one class (1,238 rows):
+  even at similarity ≥ 0.99, 7.7% of hits are scored wrong, a quarter of them byte-identical
+  prompts and most of the rest one-word rewordings. The measured error rates are therefore upper
+  bounds, and part of the "wrong" candidates the verifier accepts are equivalent prompts.
+- The hand-written pairs above (0% false hits) contain deliberate near-misses (other entity,
+  number, negation) that the verifier rejects; SemBenchmark's distinct classes are often the same
+  task phrased for another detail, which is harder and closer to real traffic.

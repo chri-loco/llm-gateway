@@ -41,6 +41,7 @@ Stack and Postgres as service containers, after `alembic upgrade head` and `alem
 | `make lint` / `make format` | Check / fix lint and formatting |
 | `make mock` / `make bench` | Mock provider on :9100 / overhead + throughput benchmarks against a gateway pointed at it ([benchmarks.md](features/benchmarks.md)) |
 | `make native` / `make bench-pii` | Build the optional Rust PII engine (`uv sync --group native`, needs a Rust toolchain) / compare it with the Python engine ([native-pii.md](features/native-pii.md)) |
+| `make eval-sembenchmark` | Replay the public vCache SemBenchmarkLmArena dataset (63,796 prompts) through the semantic cache policy; downloads two columns once ([cache.md](features/cache.md#evaluation-at-scale-scriptseval_sembenchmarkpy)) |
 | `make demo` | Record the Grafana demo video into `docs/media/` (Playwright headless Chromium; keep its browsers off C: with `PLAYWRIGHT_BROWSERS_PATH`, e.g. `D:\Cache\ms-playwright`) |
 
 ## Docstrings

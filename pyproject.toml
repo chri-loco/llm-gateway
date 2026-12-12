@@ -34,6 +34,7 @@ packages = ["app"]
 [dependency-groups]
 dev = [
     "aiosqlite>=0.22.1",
+    "duckdb>=2.0.1",
     "hypothesis>=6.170.40",
     "imageio-ffmpeg>=0.8.2",
     "locust>=2.48.0",
