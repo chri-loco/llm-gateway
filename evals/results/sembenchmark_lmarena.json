@@ -1,0 +1,226 @@
+{
+  "created_at": "2026-12-12T18:26:53+00:00",
+  "dataset": "vCache/SemBenchmarkLmArena",
+  "description": "chatbot prompts from LM Arena, 3,500 classes of paraphrases",
+  "requests": 63796,
+  "classes": 3500,
+  "skipped_too_long": 68,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "neighbours_k": 64,
+  "max_hit_rate": 0.9441,
+  "identical_prompts_with_several_classes": {
+    "texts": 339,
+    "rows": 1238
+  },
+  "rows": [
+    {
+      "threshold": 0.8,
+      "hits": 60293,
+      "wrong": 7437,
+      "unresolved": 85,
+      "hit_rate": 0.9451,
+      "error_rate": 0.1166,
+      "precision": 0.8767
+    },
+    {
+      "threshold": 0.81,
+      "hits": 60205,
+      "wrong": 7226,
+      "unresolved": 75,
+      "hit_rate": 0.9437,
+      "error_rate": 0.1133,
+      "precision": 0.88
+    },
+    {
+      "threshold": 0.82,
+      "hits": 60120,
+      "wrong": 6863,
+      "unresolved": 69,
+      "hit_rate": 0.9424,
+      "error_rate": 0.1076,
+      "precision": 0.8858
+    },
+    {
+      "threshold": 0.83,
+      "hits": 60002,
+      "wrong": 6595,
+      "unresolved": 63,
+      "hit_rate": 0.9405,
+      "error_rate": 0.1034,
+      "precision": 0.8901
+    },
+    {
+      "threshold": 0.84,
+      "hits": 59853,
+      "wrong": 6283,
+      "unresolved": 61,
+      "hit_rate": 0.9382,
+      "error_rate": 0.0985,
+      "precision": 0.895
+    },
+    {
+      "threshold": 0.85,
+      "hits": 59678,
+      "wrong": 6101,
+      "unresolved": 53,
+      "hit_rate": 0.9355,
+      "error_rate": 0.0956,
+      "precision": 0.8978
+    },
+    {
+      "threshold": 0.86,
+      "hits": 59433,
+      "wrong": 5943,
+      "unresolved": 49,
+      "hit_rate": 0.9316,
+      "error_rate": 0.0932,
+      "precision": 0.9
+    },
+    {
+      "threshold": 0.87,
+      "hits": 59126,
+      "wrong": 5736,
+      "unresolved": 45,
+      "hit_rate": 0.9268,
+      "error_rate": 0.0899,
+      "precision": 0.903
+    },
+    {
+      "threshold": 0.88,
+      "hits": 58724,
+      "wrong": 5549,
+      "unresolved": 42,
+      "hit_rate": 0.9205,
+      "error_rate": 0.087,
+      "precision": 0.9055
+    },
+    {
+      "threshold": 0.89,
+      "hits": 58240,
+      "wrong": 5380,
+      "unresolved": 46,
+      "hit_rate": 0.9129,
+      "error_rate": 0.0843,
+      "precision": 0.9076
+    },
+    {
+      "threshold": 0.9,
+      "hits": 57587,
+      "wrong": 5088,
+      "unresolved": 28,
+      "hit_rate": 0.9027,
+      "error_rate": 0.0798,
+      "precision": 0.9116
+    },
+    {
+      "threshold": 0.91,
+      "hits": 56719,
+      "wrong": 4921,
+      "unresolved": 24,
+      "hit_rate": 0.8891,
+      "error_rate": 0.0771,
+      "precision": 0.9132
+    },
+    {
+      "threshold": 0.92,
+      "hits": 55596,
+      "wrong": 4632,
+      "unresolved": 20,
+      "hit_rate": 0.8715,
+      "error_rate": 0.0726,
+      "precision": 0.9167
+    },
+    {
+      "threshold": 0.93,
+      "hits": 54076,
+      "wrong": 4332,
+      "unresolved": 12,
+      "hit_rate": 0.8476,
+      "error_rate": 0.0679,
+      "precision": 0.9199
+    },
+    {
+      "threshold": 0.94,
+      "hits": 52079,
+      "wrong": 4120,
+      "unresolved": 12,
+      "hit_rate": 0.8163,
+      "error_rate": 0.0646,
+      "precision": 0.9209
+    },
+    {
+      "threshold": 0.95,
+      "hits": 49361,
+      "wrong": 3885,
+      "unresolved": 8,
+      "hit_rate": 0.7737,
+      "error_rate": 0.0609,
+      "precision": 0.9213
+    },
+    {
+      "threshold": 0.96,
+      "hits": 45472,
+      "wrong": 3498,
+      "unresolved": 7,
+      "hit_rate": 0.7128,
+      "error_rate": 0.0548,
+      "precision": 0.9231
+    },
+    {
+      "threshold": 0.97,
+      "hits": 39964,
+      "wrong": 3082,
+      "unresolved": 3,
+      "hit_rate": 0.6264,
+      "error_rate": 0.0483,
+      "precision": 0.9229
+    },
+    {
+      "threshold": 0.98,
+      "hits": 32210,
+      "wrong": 2478,
+      "unresolved": 1,
+      "hit_rate": 0.5049,
+      "error_rate": 0.0388,
+      "precision": 0.9231
+    },
+    {
+      "threshold": 0.99,
+      "hits": 21291,
+      "wrong": 1646,
+      "unresolved": 0,
+      "hit_rate": 0.3337,
+      "error_rate": 0.0258,
+      "precision": 0.9227
+    }
+  ],
+  "verified": {
+    "model": "openai/gpt-oss-20b",
+    "threshold": 0.86,
+    "failed_calls": 1,
+    "acceptance": {
+      "correct": {
+        "sampled": 100,
+        "accepted": 81,
+        "rate": 0.81,
+        "ci95": [
+          0.7222,
+          0.8749
+        ]
+      },
+      "wrong": {
+        "sampled": 99,
+        "accepted": 52,
+        "rate": 0.5253,
+        "ci95": [
+          0.4278,
+          0.6208
+        ]
+      }
+    },
+    "hit_rate": 0.7281,
+    "error_rate": 0.0489,
+    "precision": 0.9328
+  },
+  "seconds": 582.0
+}
