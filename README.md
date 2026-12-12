@@ -5,13 +5,19 @@
 [![uv](https://img.shields.io/badge/deps-uv-6340ac)](https://docs.astral.sh/uv/)
 [![ruff](https://img.shields.io/badge/lint-ruff-d7ff64)](https://docs.astral.sh/ruff/)
 
-> **An OpenAI-compatible proxy that cuts LLM cost by _TBD_% and keeps serving through provider outages, with _TBD_ ms of added latency.**
->
-> 🚧 Work in progress: numbers below are filled in from benchmarks as each milestone lands.
+> **An OpenAI-compatible LLM proxy that answers 73% of real chatbot prompts from its cache, keeps
+> serving when a provider fails half its calls, and adds 6 ms of latency.**
 
 Every team that ships LLM features rebuilds the same plumbing: caching, retries, provider fallback,
 cost tracking, and API keys scattered across apps. `llm-gateway` puts that plumbing in one place.
 Apps change only their `base_url`.
+
+| Problem in production | What the gateway does | Measured |
+|---|---|---|
+| **Cost**: the same questions are paid for again and again | Exact + semantic cache (embeddings, then an LLM verifier); cascade small → large model | 72.8% of 63,796 public benchmark prompts served from cache at 4.9% error; 80% of requests never reach the large model |
+| **Reliability**: a provider outage takes the product down | Retries with backoff, fallback to another model, circuit breaker | 100% availability with the primary model failing 50% of calls |
+| **Control**: who spends what, and can one client burn the budget | Virtual keys per tenant, rate limits, monthly budgets, a ledger row per request | 6.1 ms p50 overhead with every feature on |
+| **Privacy**: users paste emails, IBANs, card numbers | PII masked before the provider and restored in the answer; optional Rust engine | 17–21× faster in Rust, byte-identical output |
 
 ## Results
 
