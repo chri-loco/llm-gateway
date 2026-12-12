@@ -8,6 +8,7 @@ these pages explain the logic.
 | [architecture.md](architecture.md) | Layers, dependency rules, request flow, module map |
 | [configuration.md](configuration.md) | Every environment variable and where it is read |
 | [development.md](development.md) | Workflow, tooling, quality gates, Claude Code hooks and skills |
+| [design-decisions.md](design-decisions.md) | Design decisions with their trade-offs; what was tried and replaced |
 | [uat/](uat/) | Manual acceptance checklists, one per milestone or change |
 
 ## Features

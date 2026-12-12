@@ -51,7 +51,7 @@ This is a Windows machine: prefer commands that work in PowerShell and Git Bash.
 merged, pushed and green in CI, immediately branch the next one and continue, until every roadmap
 item is done. Stop only for: a genuine implementation doubt with no sensible default, spending money,
 or an action that physically needs the user. Otherwise decide, record the decision and its
-trade-off in the README "Design decisions" table, and keep going.
+trade-off in the `docs/design-decisions.md` table, and keep going.
 
 ## Hard rules
 
@@ -100,7 +100,7 @@ git switch main  →  git switch -c feature/m<n>-<slug>
   → git push origin main → check CI with `gh run watch` → next milestone
 ```
 
-- One roadmap milestone at a time (`README.md` → Roadmap), on its own `feature/` branch. Never code on `main`.
+- One roadmap milestone at a time (the original roadmap is complete; history in `CHANGELOG.md`), on its own `feature/` branch. Never code on `main`.
 - At **every** step write the tests yourself and run them. Never start the next step with red lint or tests.
 - **Exactly one commit** per milestone, Conventional Commits, e.g. `feat(cache): exact + semantic cache with tenant-scoped keys (M2)`. It ticks the roadmap and adds the `CHANGELOG.md` entry.
 - Merge into `main` with `git merge --no-ff`, re-run pytest on `main`, delete the branch. **No PRs.**
